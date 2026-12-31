@@ -66,7 +66,10 @@
   - 原生 WidgetKit 扩展受 macOS 限制，在「**默认**」模式下第三方小组件显示为磨砂暗灰/浅灰卡（苹果仅对自带时钟等系统扩展开启默认透明玻璃壳）。若希望全部原生小组件切换为透明液态玻璃，可在 **系统设置 → 外观 → 图标与小组件样式** 选择 **「透明（Clear）」**。
   - 若想在「**默认**」模式下直接体验 `_variant = 11` 高透泡泡液态玻璃、120Hz 展开月历动画且无需 7 天续签，可在菜单栏图标右键开启 **「显示桌面悬浮窗」**。
 - **安装与签名**：
-  - 本仓库 **`v3.1.0` Release 附件包**为**免签名悬浮窗版**，下载解压即用，不含任何个人证书或 Team ID。
+  - **临时签名版（悬浮窗版，不含原生 WidgetKit 小组件）**：前往 [**`v3.1.0` Release**](https://github.com/Ruaridh1014/quota-watch/releases/tag/v3.1.0) 下载 `quota-watch-3.1.0-arm64-macOS.zip`，解压拖入 `/Applications/`（不含个人证书或 Team ID，无需 7 天续签；默认驻留菜单栏，右键图标可开启「显示桌面悬浮窗」）。首次打开若提示无法验证开发者，请在 **系统设置 → 隐私与安全性 → 仍要打开** 放行，或执行：
+    ```bash
+    xattr -dr com.apple.quarantine "/Applications/AI 额度重置日历.app"
+    ```
   - 如需使用桌面「**编辑小组件**」里的 4 款原生 WidgetKit 小组件：
     1. 用 Xcode 打开 `QuotaWatch.xcodeproj`（工程本身**不包含**任何 `DEVELOPMENT_TEAM`）。
     2. 分别为 `QuotaWatch` 与 `QuotaWatchWidget` 选择你自己的 **Personal Team**（普通免费 Apple ID 即可；若提示 Bundle ID 已被占用，同步加数字后缀并保持扩展前缀一致）。

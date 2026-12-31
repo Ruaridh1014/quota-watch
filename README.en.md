@@ -66,7 +66,10 @@ A lightweight native macOS desktop glass widget (SwiftUI + AppKit + Rust core) f
   - In macOS **Default** widget style, Apple restricts third-party WidgetKit extensions to a frosted card backing (unlike built-in system widgets such as Clock). To switch all native widgets to transparent Liquid Glass, set **System Settings → Appearance → Icon & Widget Style → Clear**.
   - If you prefer the custom `_variant = 11` glossy Liquid Glass floating window in **Default** mode (with 120Hz expand/collapse transitions and zero 7-day re-signing), right-click the menu bar icon and enable **Show Desktop Window**.
 - **Building & Signing**:
-  - The prebuilt **`v3.1.0` Release zip** ships the **ad-hoc signed floating desktop widget only** (zero personal certificates or Team IDs, runs out of the box).
+  - **Ad-hoc signed build (floating window only, no native WidgetKit widgets)**: Download `quota-watch-3.1.0-arm64-macOS.zip` from [**`v3.1.0` Release**](https://github.com/Ruaridh1014/quota-watch/releases/tag/v3.1.0), unzip it into `/Applications/` (zero personal certificates or Team IDs, no 7-day re-signing; starts in the menu bar — right-click the icon → **Show Desktop Window**). If Gatekeeper blocks first launch, allow it under **System Settings → Privacy & Security → Open Anyway**, or run:
+    ```bash
+    xattr -dr com.apple.quarantine "/Applications/AI 额度重置日历.app"
+    ```
   - To enable native **Edit Widgets** desktop widgets:
     1. Open `QuotaWatch.xcodeproj` in Xcode (**no `DEVELOPMENT_TEAM` is committed**).
     2. Select your own **Personal Team** (a free Apple ID works) for both `QuotaWatch` and `QuotaWatchWidget` (if the Bundle ID is taken, append a suffix while keeping the extension prefix matching the host ID).
