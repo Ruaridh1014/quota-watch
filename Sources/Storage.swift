@@ -157,7 +157,7 @@ final class PublicRequest: NSObject, URLSessionDataDelegate, @unchecked Sendable
   static func request(_ previous: String?, endpoint: URL = PublicRequest.endpoint) -> URLRequest {
     var req = URLRequest(url: endpoint)
     req.httpShouldHandleCookies = false
-    req.setValue("AIQuotaResetCalendar/3.0", forHTTPHeaderField: "User-Agent")
+    req.setValue("quota-watch/3.0 (+https://github.com/Ruaridh1014/quota-watch)", forHTTPHeaderField: "User-Agent")
     req.setValue(safe(previous), forHTTPHeaderField: "If-None-Match")
     return req
   }

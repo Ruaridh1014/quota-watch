@@ -29,7 +29,7 @@ Apple Silicon 原生桌面玻璃日历小组件（SwiftUI + AppKit + Rust 核心
 - **Gemini / Antigravity**: `https://www.geminireset.net/` (`id="gr-data"`).
 - No JavaScript execution, no HTTP redirects, no cookies, no credentials, and no account sign-in.
 - Local storage stays exclusively in `~/Library/Application Support/CodexResetCalendar/` (`state.json`, `gemini.json`, `position.json`).
-- Refreshes at `:00`, `:15`, `:30`, `:45` (UTC+8) with a 5-minute manual refresh cooldown; keeps the last cached data when offline.
+- Refreshes at `:00`, `:15`, `:30`, `:45` (UTC+8) with `ETag` / `If-None-Match` (`304`) conditional requests, a `User-Agent` identifying `quota-watch/3.0 (+https://github.com/Ruaridh1014/quota-watch)`, and a 5-minute manual refresh cooldown; keeps the last cached data when offline.
 
 > Note: The UI is currently in Simplified Chinese and times are displayed in UTC+8 (Beijing Time).
 
@@ -44,11 +44,13 @@ Requires Apple Silicon macOS with **Rust**, **Cargo**, **Swift 6**, and **macOS 
 
 > Note: `build/` outputs an ad-hoc signed `.app` (`io.github.ruaridh1014.quota-watch`). No third-party Cargo crates or Swift packages are required.
 
-## Credits & Disclaimer / 致谢与免责声明
+## Credits & Data Attribution / 数据来源署名与免责声明
 
-- Public reset data is aggregated from [whenreset.cn](https://whenreset.cn/zh/) and [geminireset.net](https://www.geminireset.net/). This app is an independent, unofficial viewer and is **not** affiliated with, endorsed by, or sponsored by OpenAI or Google.
+- **Codex reset announcements**: Data sourced from [**Codex, when reset?**](https://whenreset.cn/zh/) (independent tracker, not affiliated with OpenAI; see its [data guide](https://whenreset.cn/data-guide.html)). Requests run every 15 minutes with `ETag` / `If-None-Match` caching.
+- **Gemini / Antigravity reset announcements**: Data sourced from [**GeminiReset.net**](https://www.geminireset.net/) (independent tracker, not affiliated with Google; see its [Terms of Service](https://www.geminireset.net/terms-of-service/) and [API docs](https://www.geminireset.net/developers/)). Original content from GeminiReset.net is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); verbatim social media quotes remain the copyright of their original authors.
+- `quota-watch` is an independent, unofficial viewer and is **not** affiliated with, endorsed by, or sponsored by OpenAI or Google. Data is provided as-is from upstream public pages and may be delayed or incomplete.
 - **OpenAI / Codex** and **Google / Gemini / Antigravity** are trademarks of their respective owners.
 
 ## License
 
-[MIT](LICENSE) © 2026 Ruaridh1014
+The source code of `quota-watch` is licensed under the [MIT License](LICENSE) © 2026 Ruaridh1014. This license applies **only to this repository's source code** and does **not** cover third-party data, upstream websites, or original social media posts.
