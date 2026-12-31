@@ -53,6 +53,7 @@ private struct StaticSwitch: ToggleStyle {
     let foreground = CalendarRoot(model: model).toggleStyle(StaticSwitch())
       .environment(\.colorScheme, .dark)
       .environment(\.pointingHandEnabled, false)
+      .environment(\.nativeGlassEnabled, false)
       .frame(width: CGFloat(Span.width), height: CGFloat(span.height))
     let isolated = ImageRenderer(content: foreground)
     isolated.scale = 2

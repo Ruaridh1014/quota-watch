@@ -49,8 +49,10 @@ final class CalendarController: NSObject, NSApplicationDelegate, NSMenuDelegate 
       initializedSeen = true
     }
     if initializedSeen { savePosition() }
+    let initialScreen = targetScreen()
+    ui.panelWidth = WidgetMetrics.panelWidth(on: initialScreen)
     panel = DesktopPanel(
-      contentRect: box(0, 0, CGFloat(Span.width), CGFloat(Span.week.height)),
+      contentRect: box(0, 0, CGFloat(ui.panelWidth), CGFloat(Span.week.height)),
       styleMask: [.borderless, .nonactivatingPanel],
       backing: .buffered, defer: false)
     panel.title = "额度重置日历"
@@ -67,8 +69,8 @@ final class CalendarController: NSObject, NSApplicationDelegate, NSMenuDelegate 
     widget = CalendarModel(ui, snapshot, geminiSnapshot)
     widget.controller = self
     panel.contentView = widget.makeContainer()
-    if let screen = targetScreen(), position.savedWidth != Double(Span.width) {
-      position.adoptCompactWidth(on: screen.visibleFrame)
+    if let screen = initialScreen, position.savedWidth != Double(ui.panelWidth) {
+      position.adoptCompactWidth(on: screen.visibleFrame, width: ui.panelWidth)
       if position.x != nil { savePosition() }
     }
     place()
@@ -248,6 +250,7 @@ final class CalendarController: NSObject, NSApplicationDelegate, NSMenuDelegate 
     NSApp.terminate(nil)
   }
   private func reveal(_ page: Page, level: NSWindow.Level = .floating) {
+    _ = syncPanelWidth()
     navigate(page)
     repaint()
     widget.presentPanel(panel, level: level, anchorScreenX: statusItemScreenX())
@@ -269,9 +272,21 @@ final class CalendarController: NSObject, NSApplicationDelegate, NSMenuDelegate 
     }
     return screen
   }
+  @discardableResult
+  private func syncPanelWidth() -> Bool {
+    guard let screen = targetScreen() else { return false }
+    let next = WidgetMetrics.panelWidth(on: screen)
+    guard next != ui.panelWidth || position.savedWidth != Double(next) else { return false }
+    if position.savedWidth != Double(next) {
+      position.adoptCompactWidth(on: screen.visibleFrame, width: next)
+      if position.x != nil { savePosition() }
+    }
+    ui.panelWidth = next
+    return true
+  }
   private func targetFrame() -> CGRect {
     guard let screen = targetScreen() else { return panel.frame }
-    return position.frame(in: screen.visibleFrame, height: ui.span.height)
+    return position.frame(in: screen.visibleFrame, height: ui.span.height, width: ui.panelWidth)
   }
   private func place() {
     let target = targetFrame()
@@ -303,6 +318,9 @@ final class CalendarController: NSObject, NSApplicationDelegate, NSMenuDelegate 
   func finishDrag() {
     position.x = panel.frame.minX
     position.top = panel.frame.maxY
+    if syncPanelWidth() {
+      widget.render(ui, snapshot, geminiSnapshot)
+    }
     place()
     position.x = panel.frame.minX
     position.top = panel.frame.maxY
@@ -410,6 +428,7 @@ final class CalendarController: NSObject, NSApplicationDelegate, NSMenuDelegate 
     sizeUpdate?.cancel()
     let next = DispatchWorkItem { [weak self] in
       guard let self, self.widget != nil, !self.panel.dragging else { return }
+      _ = self.syncPanelWidth()
       self.place()
       self.repaint()
     }

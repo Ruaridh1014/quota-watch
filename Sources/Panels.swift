@@ -175,212 +175,325 @@ extension CalendarRoot {
   private var cardStroke: Color {
     (appearance == .dark ? Color.white : Color.primary).opacity(appearance == .dark ? 0.14 : 0.10)
   }
-  private var rowDivider: some View {
-    (appearance == .dark ? Color.white : Color.primary)
-      .opacity(appearance == .dark ? 0.11 : 0.08)
-      .frame(height: 0.5)
-      .padding(.leading, compact ? 33 : 42)
-      .shadow(color: .clear, radius: 0)
-      .accessibilityHidden(true)
-  }
-  @ViewBuilder private func settingsCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-    let radius: CGFloat = compact ? 11 : 14
-    let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-    VStack(spacing: 0) { content() }
-      .frame(width: 245)
-      .background(shape.fill(cardFill))
-      .clipShape(shape)
-      .overlay(shape.strokeBorder(cardStroke, lineWidth: 0.6).allowsHitTesting(false))
-      .shadow(color: .clear, radius: 0)
-  }
-  private func settingsBadge(_ action: Action) -> some View {
+  private func toggleTint(for action: Action, active: Bool) -> (
+    glassTint: Color?, fill: Color, stroke: Color, iconBg: Color, iconFg: Color, statusDot: Color, statusFg: Color
+  ) {
     let dark = appearance == .dark
-    let (bg, fg): (Color, Color) = {
-      switch action {
-      case .contrast:
-        return (
-          (dark ? Accent.pearl : Accent.blue).opacity(dark ? 0.14 : 0.11),
-          dark ? Accent.pearl : Accent.blue
-        )
-      case .lock:
-        if ui.locked {
-          return (
-            (dark ? Accent.sun : Accent.gold).opacity(0.18),
-            dark ? Accent.sun : Accent.gold
-          )
-        }
-        return (
-          (dark ? Accent.pearl : Accent.blue).opacity(dark ? 0.14 : 0.11),
-          dark ? Accent.pearl : Accent.blue
-        )
-      case .startup, .refresh:
-        return (
-          (dark ? Accent.sky : Accent.blue).opacity(dark ? 0.22 : 0.12),
-          dark ? Color(red: 0.76, green: 0.91, blue: 1.0) : Accent.blue
-        )
-      case .restore:
-        return (
-          (dark ? Accent.pearl : Accent.blue).opacity(dark ? 0.14 : 0.11),
-          dark ? Accent.pearl : Accent.blue
-        )
-      default:
-        return (
-          (dark ? Accent.coral : Accent.destructive).opacity(0.18),
-          dark ? Color(red: 1.0, green: 0.74, blue: 0.70) : Accent.destructive
-        )
-      }
-    }()
-    let box: CGFloat = compact ? 16 : 22
-    let r: CGFloat = compact ? 4.5 : 6.5
-    return ZStack {
-      RoundedRectangle(cornerRadius: r, style: .continuous)
-        .fill(bg)
-        .overlay(
-          RoundedRectangle(cornerRadius: r, style: .continuous)
-            .strokeBorder(fg.opacity(dark ? 0.20 : 0.16), lineWidth: 0.5)
-        )
-      Image(systemName: settingsIcon(action))
-        .font(.system(size: compact ? 9.2 : 11.5, weight: .semibold))
-        .foregroundStyle(fg)
+    if !active {
+      return (
+        glassTint: dark ? Color.white.opacity(0.03) : Color.white.opacity(0.08),
+        fill: cardFill,
+        stroke: cardStroke,
+        iconBg: (dark ? Color.white : Color.primary).opacity(dark ? 0.10 : 0.07),
+        iconFg: (dark ? Color.white : Color.primary).opacity(dark ? 0.78 : 0.72),
+        statusDot: (dark ? Color.white : Color.primary).opacity(0.28),
+        statusFg: Accent.subtle(appearance).opacity(0.78)
+      )
     }
-    .frame(width: box, height: box)
-    .shadow(color: .clear, radius: 0)
-    .accessibilityHidden(true)
+    switch action {
+    case .lock:
+      let accent = dark ? Accent.sun : Accent.gold
+      return (
+        glassTint: accent.opacity(dark ? 0.24 : 0.18),
+        fill: accent.opacity(dark ? 0.18 : 0.14),
+        stroke: accent.opacity(dark ? 0.42 : 0.34),
+        iconBg: accent.opacity(dark ? 0.28 : 0.20),
+        iconFg: dark ? Color(red: 1.0, green: 0.90, blue: 0.62) : Accent.gold,
+        statusDot: dark ? Accent.sun : Accent.gold,
+        statusFg: dark ? Color(red: 1.0, green: 0.89, blue: 0.60) : Accent.gold
+      )
+    case .contrast:
+      let accent = dark ? Accent.pearl : Accent.blue
+      return (
+        glassTint: accent.opacity(dark ? 0.20 : 0.16),
+        fill: accent.opacity(dark ? 0.16 : 0.12),
+        stroke: accent.opacity(dark ? 0.38 : 0.30),
+        iconBg: accent.opacity(dark ? 0.22 : 0.16),
+        iconFg: dark ? .white : Accent.blue,
+        statusDot: dark ? .white : Accent.blue,
+        statusFg: dark ? Color.white.opacity(0.92) : Accent.blue
+      )
+    default:
+      let accent = dark ? Accent.sky : Accent.blue
+      return (
+        glassTint: accent.opacity(dark ? 0.24 : 0.18),
+        fill: accent.opacity(dark ? 0.19 : 0.13),
+        stroke: accent.opacity(dark ? 0.44 : 0.32),
+        iconBg: accent.opacity(dark ? 0.26 : 0.18),
+        iconFg: dark ? Color(red: 0.78, green: 0.92, blue: 1.0) : Accent.blue,
+        statusDot: dark ? Accent.sky : Accent.blue,
+        statusFg: dark ? Color(red: 0.76, green: 0.91, blue: 1.0) : Accent.blue
+      )
+    }
   }
-  private func settingsRow(_ action: Action, _ label: String) -> some View {
-    let toggle = (action == .lock || action == .startup || action == .contrast)
-    let isExit = action == .go(.exit)
-    let rowH: CGFloat = compact ? 21.5 : 31.5
+  private func isToggleOn(_ action: Action) -> Bool {
+    switch action {
+    case .lock: return ui.locked
+    case .contrast: return ui.deeper
+    default: return ui.startup
+    }
+  }
+  private func bentoToggleTile(_ action: Action, _ title: String, _ accessibilityName: String) -> some View {
+    let active = isToggleOn(action)
+    let tone = toggleTint(for: action, active: active)
+    let radius: CGFloat = compact ? 15 : 18
+    let iconSize: CGFloat = compact ? 25 : 32
+    let tileH: CGFloat = compact ? 68 : 88
+    let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+    return Button {
+      model.send(action)
+    } label: {
+      VStack(spacing: compact ? 4 : 7) {
+        ZStack {
+          Circle()
+            .fill(tone.iconBg)
+            .overlay(Circle().strokeBorder(tone.iconFg.opacity(active ? 0.30 : 0.12), lineWidth: 0.5))
+          Image(systemName: settingsIcon(action))
+            .font(.system(size: compact ? 11.5 : 14, weight: .semibold))
+            .foregroundStyle(tone.iconFg)
+        }
+        .frame(width: iconSize, height: iconSize)
+        .shadow(color: .clear, radius: 0)
+        VStack(spacing: compact ? 1 : 2) {
+          Text(title)
+            .font(.system(size: compact ? 11.5 : 12.5, weight: .medium))
+            .foregroundStyle(active && appearance == .dark ? .white : textColor)
+            .lineLimit(1)
+            .minimumScaleFactor(0.84)
+          HStack(spacing: 3) {
+            Circle()
+              .fill(tone.statusDot)
+              .frame(width: 4, height: 4)
+            Text(active ? "开启" : "关闭")
+              .font(.system(size: compact ? 9.2 : 9.8, weight: active ? .semibold : .regular))
+              .foregroundStyle(tone.statusFg)
+          }
+          .shadow(color: .clear, radius: 0)
+        }
+      }
+      .frame(maxWidth: .infinity)
+      .frame(height: tileH)
+      .nativeGlass(
+        in: shape,
+        tint: tone.glassTint,
+        interactive: true,
+        fallbackFill: tone.fill,
+        fallbackStroke: tone.stroke,
+        fallbackLineWidth: active ? 0.85 : 0.6)
+      .shadow(color: .clear, radius: 0)
+      .contentShape(shape)
+    }
+    .buttonStyle(BentoTileButtonStyle(radius: radius, dark: appearance == .dark))
+    .accessibilityLabel(Text(accessibilityName + (active ? "，已开启" : "，已关闭")))
+    .accessibilityAddTraits(active ? .isSelected : [])
+  }
+  private func bentoActionTile(_ action: Action, _ title: String, _ subtitle: String?) -> some View {
+    let dark = appearance == .dark
+    let radius: CGFloat = compact ? 14 : 16
+    let tileH: CGFloat = compact ? 46 : 60
+    let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+    let iconBg = (dark ? Accent.sky : Accent.blue).opacity(dark ? 0.16 : 0.10)
+    let iconFg = dark ? Color(red: 0.78, green: 0.92, blue: 1.0) : Accent.blue
     return Button {
       model.send(action)
     } label: {
       HStack(spacing: compact ? 7 : 10) {
-        settingsBadge(action)
-        Text(label)
-          .font(.system(size: compact ? 11.5 : 12.8, weight: isExit ? .medium : .regular))
-          .foregroundStyle(isExit ? warning : textColor)
-        Spacer(minLength: 4)
-        if toggle {
-          let current: Bool = {
-            switch action {
-            case .lock: return ui.locked
-            case .contrast: return ui.deeper
-            default: return ui.startup
-            }
-          }()
-          Toggle(label, isOn: Binding(get: { current }, set: { _ in model.send(action) }))
-            .labelsHidden()
-            .controlSize(compact ? .mini : .small)
-            .shadow(color: .clear, radius: 0)
-            .accessibilityLabel(Text(label))
-        } else if action == .refresh {
-          Text(refreshStatus)
-            .font(.system(size: compact ? 10 : 11, weight: .medium))
-            .monospacedDigit()
-            .foregroundStyle(Accent.subtle(appearance))
+        ZStack {
+          Circle()
+            .fill(iconBg)
+            .overlay(Circle().strokeBorder(iconFg.opacity(0.24), lineWidth: 0.5))
+          Image(systemName: settingsIcon(action))
+            .font(.system(size: compact ? 11.2 : 13.5, weight: .semibold))
+            .foregroundStyle(iconFg)
+        }
+        .frame(width: compact ? 23 : 30, height: compact ? 23 : 30)
+        .shadow(color: .clear, radius: 0)
+        VStack(alignment: .leading, spacing: compact ? 0.5 : 2) {
+          Text(title)
+            .font(.system(size: compact ? 11.4 : 12.5, weight: .medium))
+            .foregroundStyle(textColor)
+            .lineLimit(1)
             .minimumScaleFactor(0.8)
-            .padding(.horizontal, compact ? 5 : 7)
-            .padding(.vertical, compact ? 1 : 2.5)
-            .background(
-              Capsule().fill(
-                (appearance == .dark ? Color.white : Color.primary)
-                  .opacity(appearance == .dark ? 0.08 : 0.06))
-            )
-            .shadow(color: .clear, radius: 0)
+          if let subtitle {
+            Text(subtitle)
+              .font(.system(size: compact ? 9.1 : 10, weight: .regular))
+              .monospacedDigit()
+              .foregroundStyle(Accent.subtle(appearance))
+              .lineLimit(1)
+              .minimumScaleFactor(0.8)
+          }
+        }
+        Spacer(minLength: 0)
+      }
+      .padding(.horizontal, compact ? 9 : 12)
+      .frame(maxWidth: .infinity)
+      .frame(height: tileH)
+      .nativeGlass(
+        in: shape,
+        tint: dark ? Color.white.opacity(0.03) : Color.white.opacity(0.08),
+        interactive: true,
+        fallbackFill: cardFill,
+        fallbackStroke: cardStroke,
+        fallbackLineWidth: 0.6)
+      .shadow(color: .clear, radius: 0)
+      .contentShape(shape)
+    }
+    .buttonStyle(BentoTileButtonStyle(radius: radius, dark: dark))
+    .accessibilityLabel(Text(subtitle.map { title + "，" + $0 } ?? title))
+  }
+  private func bentoExitControl(compactMode: Bool) -> some View {
+    let dark = appearance == .dark
+    let tint = (dark ? Accent.coral : Accent.destructive).opacity(dark ? 0.22 : 0.16)
+    let fill = (dark ? Accent.coral : Accent.destructive).opacity(dark ? 0.15 : 0.10)
+    let stroke = (dark ? Accent.coral : Accent.destructive).opacity(dark ? 0.34 : 0.24)
+    let fg = dark ? Color(red: 1.0, green: 0.78, blue: 0.74) : Accent.destructive
+    return Button {
+      model.send(.go(.exit))
+    } label: {
+      Group {
+        if compactMode {
+          // Compact coral-tinted Liquid Glass exit tile with icon + label aligned to the 46pt row.
+          HStack(spacing: 4) {
+            Image(systemName: "rectangle.portrait.and.arrow.right")
+              .font(.system(size: 11, weight: .semibold))
+            Text("退出")
+              .font(.system(size: 11.5, weight: .medium))
+          }
+          .foregroundStyle(fg)
+          .shadow(color: .clear, radius: 0)
+          .frame(width: 68, height: 46)
+          .nativeGlass(
+            in: RoundedRectangle(cornerRadius: 14, style: .continuous),
+            tint: tint,
+            interactive: true,
+            fallbackFill: fill,
+            fallbackStroke: stroke,
+            fallbackLineWidth: 0.65)
+          .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         } else {
-          Image(systemName: "chevron.right")
-            .font(.system(size: compact ? 9 : 10, weight: .semibold))
-            .foregroundStyle((isExit ? warning : Accent.subtle(appearance)).opacity(0.75))
-            .accessibilityHidden(true)
+          // Balanced centered capsule in expanded 344×322 settings (no clunky full-width banner).
+          HStack(spacing: 6) {
+            Image(systemName: "rectangle.portrait.and.arrow.right")
+              .font(.system(size: 11.5, weight: .semibold))
+            Text("退出日历")
+              .font(.system(size: 12, weight: .medium))
+          }
+          .foregroundStyle(fg)
+          .shadow(color: .clear, radius: 0)
+          .frame(width: 136, height: 34)
+          .nativeGlass(
+            in: Capsule(),
+            tint: tint,
+            interactive: true,
+            fallbackFill: fill,
+            fallbackStroke: stroke,
+            fallbackLineWidth: 0.65)
+          .contentShape(Capsule())
         }
       }
-      .padding(.horizontal, compact ? 10 : 10)
-      .frame(width: 245, height: rowH)
-      .contentShape(Rectangle())
     }
-    .buttonStyle(SettingsRowButtonStyle(dark: appearance == .dark))
-    .accessibilityLabel(Text(action == .refresh ? label + "，" + refreshStatus : label))
+    .buttonStyle(BentoTileButtonStyle(radius: compactMode ? 14 : 17, dark: dark))
+    .help("退出日历")
+    .accessibilityLabel(Text("退出日历"))
   }
   var settings: some View {
-    let toggleGroup: [(Action, String)] = [
-      (.contrast, "加深背景"), (.lock, "锁定位置"), (.startup, "登录时自动启动"),
+    let toggleItems: [(Action, String, String)] = [
+      (.contrast, "加深背景", "加深背景"),
+      (.lock, "锁定位置", "锁定位置"),
+      (.startup, "登录自启", "登录时自动启动"),
     ]
-    let actionGroup: [(Action, String)] = [
-      (.restore, "移回主屏右上角"), (.refresh, "立即刷新"),
-    ]
-    let exitRow: (Action, String) = (.go(.exit), "退出日历")
     return VStack(spacing: 0) {
       if compact {
-        settingsCard {
-          ForEach(toggleGroup.indices, id: \.self) { i in
-            if i > 0 { rowDivider }
-            settingsRow(toggleGroup[i].0, toggleGroup[i].1)
+        Spacer().frame(height: 5)
+        GlassGroup(spacing: 7) {
+          HStack(spacing: 7) {
+            ForEach(toggleItems.indices, id: \.self) { i in
+              bentoToggleTile(toggleItems[i].0, toggleItems[i].1, toggleItems[i].2)
+            }
           }
         }
-        Spacer().frame(height: 6)
-        settingsCard {
-          ForEach(actionGroup.indices, id: \.self) { i in
-            if i > 0 { rowDivider }
-            settingsRow(actionGroup[i].0, actionGroup[i].1)
+        .frame(width: contentW)
+        Spacer().frame(height: 8)
+        GlassGroup(spacing: 7) {
+          HStack(spacing: 7) {
+            bentoActionTile(.restore, "移回右上角", "恢复默认")
+            bentoActionTile(.refresh, "立即刷新", refreshStatus)
+            bentoExitControl(compactMode: true)
           }
-          rowDivider
-          settingsRow(exitRow.0, exitRow.1)
         }
-        Spacer(minLength: 3)
+        .frame(width: contentW)
+        Spacer(minLength: 6)
         settingsLegend
-          .frame(width: 245, height: 18)
-          .padding(.bottom, 5)
+          .padding(.horizontal, 12)
+          .frame(height: 22)
+          .nativeGlass(
+            in: Capsule(),
+            tint: appearance == .dark ? Color.white.opacity(0.02) : Color.white.opacity(0.08),
+            interactive: false,
+            fallbackFill: cardFill,
+            fallbackStroke: cardStroke,
+            fallbackLineWidth: 0.5)
+          .shadow(color: .clear, radius: 0)
+          .padding(.bottom, 6)
       } else {
-        Spacer().frame(height: 2)
-        settingsCard {
-          ForEach(toggleGroup.indices, id: \.self) { i in
-            if i > 0 { rowDivider }
-            settingsRow(toggleGroup[i].0, toggleGroup[i].1)
+        Spacer().frame(height: 8)
+        GlassGroup(spacing: 8) {
+          HStack(spacing: 8) {
+            ForEach(toggleItems.indices, id: \.self) { i in
+              bentoToggleTile(toggleItems[i].0, toggleItems[i].1, toggleItems[i].2)
+            }
           }
         }
-        Spacer().frame(height: 9)
-        settingsCard {
-          ForEach(actionGroup.indices, id: \.self) { i in
-            if i > 0 { rowDivider }
-            settingsRow(actionGroup[i].0, actionGroup[i].1)
+        .frame(width: contentW)
+        Spacer().frame(height: 10)
+        GlassGroup(spacing: 8) {
+          HStack(spacing: 8) {
+            bentoActionTile(.restore, "移回右上角", "恢复默认位置")
+            bentoActionTile(.refresh, "立即刷新", refreshStatus)
           }
         }
-        Spacer().frame(height: 9)
-        settingsCard {
-          settingsRow(exitRow.0, exitRow.1)
-        }
-        Spacer(minLength: 8)
+        .frame(width: contentW)
+        Spacer().frame(height: 12)
+        bentoExitControl(compactMode: false)
+        Spacer(minLength: 10)
         settingsLegend
-          .padding(.horizontal, 9)
-          .frame(width: 245, height: 25)
-          .background(Capsule().fill(cardFill))
-          .overlay(Capsule().strokeBorder(cardStroke, lineWidth: 0.5).allowsHitTesting(false))
+          .padding(.horizontal, 13)
+          .frame(height: 24)
+          .nativeGlass(
+            in: Capsule(),
+            tint: appearance == .dark ? Color.white.opacity(0.02) : Color.white.opacity(0.08),
+            interactive: false,
+            fallbackFill: cardFill,
+            fallbackStroke: cardStroke,
+            fallbackLineWidth: 0.5)
           .shadow(color: .clear, radius: 0)
         Text("北京时间 · 仅读取公开公告")
-          .font(.system(size: 10.5, weight: .regular))
-          .foregroundStyle(Accent.subtle(appearance).opacity(0.78))
+          .font(.system(size: 10.2, weight: .regular))
+          .foregroundStyle(Accent.subtle(appearance).opacity(0.76))
           .padding(.top, 7)
-          .padding(.bottom, 13)
+          .padding(.bottom, 10)
           .opacity(Double(max(0, (model.expansion - 0.45) / 0.55)))
       }
     }.frame(height: max(1, model.currentHeight - 42), alignment: .top)
   }
   private var settingsLegend: some View {
-    HStack(spacing: compact ? 4.5 : 4) {
-      Marker(provider: .codex, secondary: false, size: compact ? 6.2 : 6.4)
+    HStack(spacing: 5) {
+      Marker(provider: .codex, secondary: false, size: 6.2)
       Text("自动")
-      Marker(provider: .codex, secondary: true, size: compact ? 6.2 : 6.4).padding(.leading, 1)
+      Text("·").opacity(0.45)
+      Marker(provider: .codex, secondary: true, size: 6.2)
       Text("发重置卡")
-      Marker(provider: .gemini, secondary: false, size: compact ? 6.2 : 6.4).padding(.leading, 1)
+      Text("·").opacity(0.45)
+      Marker(provider: .gemini, secondary: false, size: 6.2)
       Text("Antigravity")
-      Spacer(minLength: 2)
-      Text("15分钟")
-        .font(.system(size: compact ? 9.5 : 9.5, weight: .medium))
+      Text("·").opacity(0.45)
+      Text("每隔15分钟")
+        .font(.system(size: 9.6, weight: .medium))
         .monospacedDigit()
     }
-    .font(.system(size: compact ? 9.8 : 9.8, weight: .medium))
+    .font(.system(size: 9.8, weight: .medium))
     .lineLimit(1)
-    .fixedSize(horizontal: false, vertical: true)
+    .fixedSize(horizontal: true, vertical: true)
     .foregroundStyle(Accent.subtle(appearance))
   }
   var refreshStatus: String {
@@ -419,54 +532,85 @@ extension CalendarRoot {
         .foregroundStyle(Accent.subtle(appearance))
         .padding(.top, 4)
       Spacer()
-      HStack(spacing: 11) {
-        Button {
-          model.send(.go(.main))
-        } label: {
-          Text("取消")
-            .font(.system(size: 13, weight: .medium))
-            .frame(width: 117, height: 34)
-            .controlFace(filled: true, radius: 17)
+      GlassGroup(spacing: 12) {
+        HStack(spacing: 12) {
+          let halfW = min(118, max(96, (contentW - 12) / 2))
+          Button {
+            model.send(.go(.main))
+          } label: {
+            Text("取消")
+              .font(.system(size: 13, weight: .medium))
+              .frame(width: halfW, height: 34)
+              .controlFace(filled: true, radius: 17)
+          }
+          Button(role: .destructive) {
+            model.send(.quit)
+          } label: {
+            Text("退出")
+              .font(.system(size: 13, weight: .semibold))
+              .foregroundStyle(Accent.ink)
+              .shadow(color: .clear, radius: 0)
+              .frame(width: halfW, height: 34)
+              .nativeGlass(
+                in: Capsule(),
+                tint: Accent.coral.opacity(0.88),
+                interactive: true,
+                fallbackFill: Accent.coral,
+                fallbackStroke: .white.opacity(0.32),
+                fallbackLineWidth: 0.6)
+          }
         }
-        Button(role: .destructive) {
-          model.send(.quit)
-        } label: {
-          Text("退出")
-            .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(Accent.ink)
-            .shadow(color: .clear, radius: 0)
-            .frame(width: 117, height: 34)
-            .background(Accent.coral, in: Capsule())
-        }
-      }.padding(.bottom, 16)
+      }.padding(.bottom, compact ? 16 : 22)
     }.frame(height: max(1, model.currentHeight - 42))
   }
 }
 
-private struct SettingsRowButtonStyle: ButtonStyle {
+private struct BentoTileButtonStyle: ButtonStyle {
+  let radius: CGFloat
   let dark: Bool
   @Environment(\.accessibilityReduceMotion) var still
   func makeBody(configuration: Configuration) -> some View {
-    SettingsRowHoverBody(configuration: configuration, dark: dark, still: still)
+    BentoTileHoverBody(configuration: configuration, radius: radius, dark: dark, still: still)
   }
 }
-private struct SettingsRowHoverBody: View {
+private struct BentoTileHoverBody: View {
   let configuration: ButtonStyle.Configuration
+  let radius: CGFloat
   let dark: Bool
   let still: Bool
   @Environment(\.isEnabled) var enabled
+  @Environment(\.nativeGlassEnabled) var nativeGlass
   private typealias HoverState = SwiftUI.State<Bool>
   @HoverState private var hover: Bool = false
   var body: some View {
+    let useNative: Bool = {
+      if #available(macOS 26.0, *) { return nativeGlass }
+      return false
+    }()
+    let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
     configuration.label
-      .background(
-        (dark ? Color.white : Color.primary).opacity(
-          configuration.isPressed ? (dark ? 0.14 : 0.10) : hover ? (dark ? 0.08 : 0.055) : 0
-        )
+      .overlay(
+        shape
+          .fill((dark ? Color.white : Color.primary).opacity(
+            useNative
+              ? (hover ? (dark ? 0.05 : 0.03) : 0)
+              : (configuration.isPressed ? (dark ? 0.12 : 0.08) : hover ? (dark ? 0.06 : 0.04) : 0)
+          ))
+          .allowsHitTesting(false)
       )
+      .overlay(
+        shape
+          .strokeBorder(
+            Color.white.opacity(!useNative && hover && dark ? 0.22 : 0),
+            lineWidth: 0.7
+          )
+          .allowsHitTesting(false)
+      )
+      .scaleEffect(configuration.isPressed && !still && !useNative ? 0.975 : 1)
       .overlay(PointingHandCursor(active: enabled))
       .onHover { hover = $0 }
-      .animation(still ? nil : .easeOut(duration: 0.12), value: hover)
+      .animation(still ? nil : .easeOut(duration: 0.13), value: hover)
+      .animation(still || useNative ? nil : .easeOut(duration: 0.10), value: configuration.isPressed)
   }
 }
 

@@ -14,22 +14,23 @@ struct Position: Codable {
   var unreadCodex: Bool?
   var unreadGemini: Bool?
   var showDesktopWindow: Bool?
-  mutating func adoptCompactWidth(on area: CGRect) {
+  mutating func adoptCompactWidth(on area: CGRect, width: Int = Span.width) {
     if let left = x, !locked {
       let old = savedWidth ?? 390
       if area.maxX - (left + old) <= 64 && left + old <= area.maxX + 1 {
-        x = left + old - CGFloat(Span.width)
+        x = left + old - CGFloat(width)
       }
     }
-    savedWidth = Double(Span.width)
+    savedWidth = Double(width)
   }
-  func frame(in area: CGRect, height: Int) -> CGRect {
-    let right = max(area.minX, area.maxX - CGFloat(Span.width))
+  func frame(in area: CGRect, height: Int, width: Int = Span.width) -> CGRect {
+    let w = CGFloat(width)
+    let right = max(area.minX, area.maxX - w)
     let bottom = min(area.maxY, area.minY + CGFloat(height))
     let left = min(right, max(area.minX, x ?? right - 24))
     let upper = max(bottom, min(area.maxY, top ?? area.maxY - 22))
     return CGRect(
-      x: left.rounded(), y: upper.rounded() - CGFloat(height), width: CGFloat(Span.width),
+      x: left.rounded(), y: upper.rounded() - CGFloat(height), width: w,
       height: CGFloat(height))
   }
 }

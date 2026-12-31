@@ -89,13 +89,13 @@ struct ProviderSwitcher: View {
     }
     .padding(2)
     .frame(width: 50, height: 24)
-    .background(
-      Capsule().fill((scheme == .dark ? Color.black : Color.primary).opacity(scheme == .dark ? 0.24 : 0.08))
-    )
-    .overlay(
-      Capsule().strokeBorder((scheme == .dark ? Color.white : Color.primary).opacity(0.22), lineWidth: 0.6)
-        .allowsHitTesting(false)
-    )
+    .nativeGlass(
+      in: Capsule(),
+      tint: (scheme == .dark ? Color.black : Color.primary).opacity(scheme == .dark ? 0.16 : 0.06),
+      interactive: false,
+      fallbackFill: (scheme == .dark ? Color.black : Color.primary).opacity(scheme == .dark ? 0.24 : 0.08),
+      fallbackStroke: (scheme == .dark ? Color.white : Color.primary).opacity(0.22),
+      fallbackLineWidth: 0.6)
     .shadow(color: .clear, radius: 0)
     .onAppear { syncPulse() }
     .onChange(of: active) { _ in syncPulse() }
@@ -131,11 +131,14 @@ struct ProviderSwitcher: View {
     } label: {
       ZStack {
         if selected {
-          Capsule()
-            .fill(scheme == .dark ? Color.white.opacity(0.24) : Color.white.opacity(0.9))
-            .overlay(
-              Capsule().strokeBorder(.white.opacity(scheme == .dark ? 0.34 : 0.5), lineWidth: 0.5)
-            )
+          Color.clear
+            .nativeGlass(
+              in: Capsule(),
+              tint: scheme == .dark ? Color.white.opacity(0.22) : Color.white.opacity(0.75),
+              interactive: true,
+              fallbackFill: scheme == .dark ? Color.white.opacity(0.24) : Color.white.opacity(0.9),
+              fallbackStroke: .white.opacity(scheme == .dark ? 0.34 : 0.5),
+              fallbackLineWidth: 0.5)
             .matchedGeometryEffect(id: "providerThumb", in: thumbSpace)
         } else if alerting {
           Capsule()

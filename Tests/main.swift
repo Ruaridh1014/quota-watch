@@ -44,13 +44,15 @@ expect(ui.span.height == 210 && ui.page == .main && !ui.startup && !ui.deeper, "
 for span: Span in [.week, .month] {
   ui.span = span
   ui.page = .main
+  ui.panelWidth = 344
   expect(
-    !ui.canDrag(x: 30, fromTop: 18) && ui.canDrag(x: 115, fromTop: 18)
-      && !ui.canDrag(x: 196, fromTop: 21) && !ui.canDrag(x: 247, fromTop: 21), "标题拖动不拦截双家切换和按钮")
+    !ui.canDrag(x: 30, fromTop: 18) && ui.canDrag(x: 140, fromTop: 18)
+      && ui.canDrag(x: 196, fromTop: 21) && !ui.canDrag(x: 260, fromTop: 21)
+      && !ui.canDrag(x: 315, fromTop: 21), "标题拖动不拦截双家切换和按钮")
   ui.navigate(.history(sunday))
   expect(
-    !ui.canDrag(x: 27, fromTop: 18) && ui.canDrag(x: 125, fromTop: 18)
-      && !ui.canDrag(x: 240, fromTop: 18) && ui.showsSwitcher, "日期记录页保留双家切换")
+    !ui.canDrag(x: 27, fromTop: 18) && ui.canDrag(x: 140, fromTop: 18)
+      && !ui.canDrag(x: 260, fromTop: 18) && ui.showsSwitcher, "日期记录页保留双家切换")
   expect(ui.page.back == .browse(sunday), "返回保留选中日期")
   let grid = Grid(ui.page, today, span)
   expect((0..<grid.rows * 7).compactMap(grid.day).contains(sunday), "切换保留选中日期")
@@ -224,10 +226,10 @@ let saved: Position? = store.read("position.json")
 expect(saved?.locked == true && saved?.x == 1791, "位置恢复")
 expect(
   position.frame(in: CGRect(x: -1600, y: 0, width: 1600, height: 900), height: 210).origin
-    == CGPoint(x: -273, y: 690), "拔出显示器")
+    == CGPoint(x: -344, y: 690), "拔出显示器")
 let screen = CGRect(x: 0, y: 0, width: 1920, height: 1080)
 expect(
-  Position().frame(in: screen, height: 210) == CGRect(x: 1623, y: 848, width: 273, height: 210),
+  Position().frame(in: screen, height: 210) == CGRect(x: 1552, y: 848, width: 344, height: 210),
   "恢复主屏")
 try Data("{}".utf8).write(to: temp.appendingPathComponent("state.json"))
 expect(store.load().attempt == nil, "无效缓存")
@@ -318,13 +320,45 @@ expect(ResetAction.label(title: "Click the Santa hat to reset", kind: .card) == 
 var manualNotice = condFeed.events[0]
 manualNotice.actionHint = "点帽子重置"
 expect(manualNotice.history(day("2026-12-29").midnight) == "08:00   点帽子重置", "主动操作非卡重置替换已重置")
-expect(Span.width == 273 && Span.week.height == 210 && Span.month.height == 322, "新版窗口尺寸")
+expect(Span.width == 344 && Span.week.height == 210 && Span.month.height == 322, "新版窗口尺寸")
+let cg2560 = CGRect(x: 0, y: 0, width: 2560, height: 1440)
+expect(
+  WidgetMetrics.widgetWidth(
+    from: [
+      CGRect(x: 8, y: 38, width: 180, height: 180),
+      CGRect(x: 188, y: 38, width: 180, height: 180),
+    ],
+    on: cg2560, visibleWidth: 2560) == 344, "双小组件含缝隙实测宽度")
+expect(
+  WidgetMetrics.widgetWidth(
+    from: [CGRect(x: 8, y: 38, width: 360, height: 180)],
+    on: cg2560, visibleWidth: 2560) == 344, "中号小组件实测宽度")
+expect(
+  WidgetMetrics.widgetWidth(
+    from: [CGRect(x: 8, y: 38, width: 180, height: 180)],
+    on: cg2560, visibleWidth: 2560) == 344, "单小组件推算宽度")
+expect(
+  WidgetMetrics.widgetWidth(
+    from: [
+      CGRect(x: 8, y: 38, width: 160, height: 160),
+      CGRect(x: 172, y: 38, width: 160, height: 160),
+    ],
+    on: CGRect(x: 0, y: 0, width: 1440, height: 900), visibleWidth: 1440) == 310, "小尺寸小组件自适应宽度")
+expect(
+  WidgetMetrics.widgetWidth(from: [], on: CGRect(x: 0, y: 0, width: 1024, height: 665), visibleWidth: 1024) == 307,
+  "无小组件小屏按比例收缩")
+expect(
+  WidgetMetrics.widgetWidth(from: [], on: CGRect(x: 0, y: 0, width: 900, height: 600), visibleWidth: 900) == 270,
+  "极小屏避免占半屏")
+expect(
+  WidgetMetrics.widgetWidth(from: [], on: cg2560, visibleWidth: 2560) == 344,
+  "无小组件大屏回退标准中号")
 var docked = Position(x: 2150, top: 1406, locked: false)
 let main = CGRect(x: 0, y: 0, width: 2560, height: 1410)
 docked.adoptCompactWidth(on: main)
-expect(docked.x == 2267 && docked.top == 1406, "保留旧版右侧间距")
+expect(docked.x == 2196 && docked.top == 1406, "保留旧版右侧间距")
 docked.adoptCompactWidth(on: main)
-expect(docked.x == 2267, "多次启动不漂移")
+expect(docked.x == 2196, "多次启动不漂移")
 var fixed = Position(x: 2150, top: 1406, locked: true)
 fixed.adoptCompactWidth(on: main)
 expect(fixed.x == 2150 && fixed.locked, "锁定位置不变")
@@ -422,7 +456,7 @@ if #available(macOS 26.0, *) {
   }
   expect(surface.subviews.count == 3 && surface.subviews.last === originalHost, "恢复后无多余图层")
 }
-expect(surface.frame.size == CGSize(width: 273, height: 322), "月历面板")
+expect(surface.frame.size == CGSize(width: 344, height: 322), "月历面板")
 let container = vm.makeContainer()
 expect(container.isFlipped && container.subviews.first is CalendarSurface, "顶部锚定容器")
 try drawScenes(URL(fileURLWithPath: "build/Previews"), sample)

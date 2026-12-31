@@ -105,21 +105,101 @@ struct PointingHandCursor: View {
   }
 }
 
-// Subtle physical press feedback for glass buttons; honors Reduce Motion.
-private struct GlassPressStyle: ButtonStyle {
-  @Environment(\.accessibilityReduceMotion) var still
-  @Environment(\.isEnabled) var enabled
-  func makeBody(configuration: Configuration) -> some View {
-    configuration.label
-      .scaleEffect(configuration.isPressed && !still ? 0.955 : 1)
-      .opacity(configuration.isPressed ? 0.84 : 1)
-      .overlay(PointingHandCursor(active: enabled))
-      .animation(
-        still ? nil : .spring(response: 0.20, dampingFraction: 0.76), value: configuration.isPressed)
+// Disable native macOS 26 `.glassEffect()` during offline SwiftUI ImageRenderer checks.
+private struct NativeGlassEnabledKey: EnvironmentKey {
+  static let defaultValue = true
+}
+extension EnvironmentValues {
+  var nativeGlassEnabled: Bool {
+    get { self[NativeGlassEnabledKey.self] }
+    set { self[NativeGlassEnabledKey.self] = newValue }
   }
 }
 
-// Glass chip hover/fill modifier with a crisp hairline rim on filled pills.
+struct GlassGroup<Content: View>: View {
+  let spacing: CGFloat
+  @ViewBuilder let content: () -> Content
+  @Environment(\.nativeGlassEnabled) var nativeGlass
+  var body: some View {
+    if #available(macOS 26.0, *), nativeGlass {
+      GlassEffectContainer(spacing: spacing) { content() }
+    } else {
+      content()
+    }
+  }
+}
+
+private struct NativeGlassSurface<S: InsettableShape>: ViewModifier {
+  let shape: S
+  let tint: Color?
+  let interactive: Bool
+  let fallbackFill: Color
+  let fallbackStroke: Color
+  let fallbackLineWidth: CGFloat
+  @Environment(\.nativeGlassEnabled) var nativeGlass
+  @Environment(\.colorScheme) var scheme
+  func body(content: Content) -> some View {
+    if #available(macOS 26.0, *), nativeGlass {
+      let base: Glass = .clear
+      let tinted: Glass = tint.map { base.tint($0) } ?? base
+      let spec: Glass = interactive ? tinted.interactive() : tinted
+      content
+        .glassEffect(spec, in: shape)
+    } else {
+      let dark = scheme == .dark
+      let sheenTop = Color.white.opacity(dark ? 0.30 : 0.62)
+      let sheenBot = Color.white.opacity(dark ? 0.14 : 0.24)
+      content
+        .background(shape.fill(fallbackFill))
+        .overlay(
+          shape.strokeBorder(
+            LinearGradient(
+              colors: [sheenTop, fallbackStroke, sheenBot],
+              startPoint: .top, endPoint: .bottom),
+            lineWidth: fallbackLineWidth
+          ).allowsHitTesting(false)
+        )
+    }
+  }
+}
+extension View {
+  func nativeGlass<S: InsettableShape>(
+    in shape: S,
+    tint: Color? = nil,
+    interactive: Bool = false,
+    fallbackFill: Color = .clear,
+    fallbackStroke: Color = .white.opacity(0.22),
+    fallbackLineWidth: CGFloat = 0.6
+  ) -> some View {
+    modifier(
+      NativeGlassSurface(
+        shape: shape, tint: tint, interactive: interactive,
+        fallbackFill: fallbackFill, fallbackStroke: fallbackStroke,
+        fallbackLineWidth: fallbackLineWidth))
+  }
+}
+
+// Subtle physical press feedback for glass buttons; honors Reduce Motion and avoids fighting native interactive glass.
+private struct GlassPressStyle: ButtonStyle {
+  @Environment(\.accessibilityReduceMotion) var still
+  @Environment(\.isEnabled) var enabled
+  @Environment(\.nativeGlassEnabled) var nativeGlass
+  func makeBody(configuration: Configuration) -> some View {
+    let useNative: Bool = {
+      if #available(macOS 26.0, *) { return nativeGlass }
+      return false
+    }()
+    configuration.label
+      .scaleEffect(configuration.isPressed && !still && !useNative ? 0.955 : 1)
+      .opacity(configuration.isPressed && !useNative ? 0.84 : 1)
+      .overlay(PointingHandCursor(active: enabled))
+      .animation(
+        still || useNative ? nil : .spring(response: 0.20, dampingFraction: 0.76),
+        value: configuration.isPressed)
+  }
+}
+
+// Glass chip hover/fill modifier using real macOS 26+ Liquid Glass on filled pills.
 private struct ControlFace: ViewModifier {
   let filled: Bool
   let radius: CGFloat
@@ -127,24 +207,47 @@ private struct ControlFace: ViewModifier {
   @HoverState private var hover: Bool = false
   @Environment(\.accessibilityReduceMotion) var still
   @Environment(\.colorScheme) var scheme
+  @Environment(\.nativeGlassEnabled) var nativeGlass
   func body(content: Content) -> some View {
     let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-    let baseFill: Color =
-      scheme == .dark
+    let dark = scheme == .dark
+    let fallbackFill: Color =
+      dark
       ? Color.white.opacity(hover ? 0.26 : filled ? 0.16 : 0)
       : Color.primary.opacity(hover ? 0.16 : filled ? 0.09 : 0)
-    content.contentShape(Rectangle())
-      .background(shape.fill(baseFill))
-      .overlay {
-        if filled || hover {
-          shape.strokeBorder(
-            (scheme == .dark ? Color.white : Color.primary).opacity(hover ? 0.32 : 0.22),
-            lineWidth: 0.6
-          ).allowsHitTesting(false)
+    let fallbackStroke = (dark ? Color.white : Color.primary).opacity(hover ? 0.34 : 0.20)
+    if #available(macOS 26.0, *), nativeGlass, filled {
+      content.contentShape(Rectangle())
+        .glassEffect(
+          .clear.tint(Color.white.opacity(hover ? (dark ? 0.18 : 0.22) : (dark ? 0.06 : 0.10))).interactive(),
+          in: shape)
+        .onHover { hover = $0 }
+        .animation(still ? nil : .easeOut(duration: 0.13), value: hover)
+    } else if #available(macOS 26.0, *), nativeGlass, hover {
+      content.contentShape(Rectangle())
+        .glassEffect(.clear.tint(Color.white.opacity(dark ? 0.10 : 0.14)).interactive(), in: shape)
+        .onHover { hover = $0 }
+        .animation(still ? nil : .easeOut(duration: 0.13), value: hover)
+    } else {
+      content.contentShape(Rectangle())
+        .background(shape.fill(fallbackFill))
+        .overlay {
+          if filled || hover {
+            shape.strokeBorder(
+              LinearGradient(
+                colors: [
+                  (dark ? Color.white : Color.primary).opacity(hover ? 0.42 : 0.30),
+                  fallbackStroke,
+                  (dark ? Color.white : Color.primary).opacity(hover ? 0.28 : 0.16),
+                ],
+                startPoint: .top, endPoint: .bottom),
+              lineWidth: 0.65
+            ).allowsHitTesting(false)
+          }
         }
-      }
-      .onHover { hover = $0 }
-      .animation(still ? nil : .easeOut(duration: 0.13), value: hover)
+        .onHover { hover = $0 }
+        .animation(still ? nil : .easeOut(duration: 0.13), value: hover)
+    }
   }
 }
 extension View {
@@ -210,27 +313,30 @@ struct CalendarRoot: View {
     return appearance == .dark ? Accent.sky : Accent.blue
   }
   var warning: Color { appearance == .dark ? Accent.coral : Accent.destructive }
+  var panelW: CGFloat { CGFloat(ui.panelWidth) }
+  var contentW: CGFloat { max(200, panelW - 28) }
+  var cellW: CGFloat { contentW / 7.0 }
   var body: some View {
     ZStack(alignment: .top) {
       VStack(spacing: 0) {
         Color.clear.frame(height: 4)
-        header.frame(width: 245, height: 38)
+        header.frame(width: contentW, height: 38)
         switch ui.page {
         case .settings: settings.transition(swap)
         case .exit: confirmExit.transition(swap)
         case .main, .browse, .history:
-          navigation.frame(width: 245, height: 32)
-          weekdays.frame(width: 245, height: 20)
+          navigation.frame(width: contentW, height: 32)
+          weekdays.frame(width: contentW, height: 20)
           days
           Color.clear.frame(height: 6)
-          footer.frame(width: 245, height: 78).transition(swap)
+          footer.frame(width: contentW, height: 78).transition(swap)
         }
       }
       .foregroundStyle(textColor)
       .shadow(color: Accent.legibilityShadow(appearance), radius: 1.0, x: 0, y: 0.4)
       .font(.system(size: 13, weight: .regular))
       .lineLimit(1)
-      .frame(width: CGFloat(Span.width), height: model.currentHeight, alignment: .top)
+      .frame(width: panelW, height: model.currentHeight, alignment: .top)
       .environment(\.controlActiveState, .key)
       .tint(accent)
       .buttonStyle(GlassPressStyle())
@@ -240,13 +346,16 @@ struct CalendarRoot: View {
             model.send(.dismiss)
           } label: {
             Text(ui.message).font(.system(size: 12.5, weight: .medium)).foregroundStyle(.white)
-              .lineLimit(2).minimumScaleFactor(0.9).frame(width: 229, height: 34)
+              .lineLimit(2).minimumScaleFactor(0.9).frame(width: max(180, contentW - 16), height: 34)
           }
           .buttonStyle(GlassPressStyle())
-          .background(Accent.ink.opacity(0.92), in: Capsule())
-          .overlay(
-            Capsule().strokeBorder(.white.opacity(0.22), lineWidth: 0.75).allowsHitTesting(false)
-          )
+          .nativeGlass(
+            in: Capsule(),
+            tint: Accent.ink.opacity(0.68),
+            interactive: true,
+            fallbackFill: Accent.ink.opacity(0.92),
+            fallbackStroke: .white.opacity(0.22),
+            fallbackLineWidth: 0.75)
           .padding(.bottom, 10).transition(swap)
         }
       }
@@ -273,18 +382,20 @@ struct CalendarRoot: View {
           .minimumScaleFactor(0.76)
           .padding(.leading, 5)
         Spacer(minLength: 3)
-        Button {
-          model.send(.records)
-        } label: {
-          Text("记录")
-            .font(.system(size: 11, weight: .medium))
-            .frame(width: 34, height: 24)
-            .controlFace(filled: true, radius: 12)
+        GlassGroup(spacing: 4) {
+          HStack(spacing: 4) {
+            Button {
+              model.send(.records)
+            } label: {
+              Text("记录")
+                .font(.system(size: 11, weight: .medium))
+                .frame(width: 36, height: 24)
+                .controlFace(filled: true, radius: 12)
+            }
+            icon("ellipsis", "日历设置", .go(.settings), fill: true, circle: true, size: 24)
+            icon("minus", "隐藏日历", .hideWindow, fill: true, circle: true, size: 24)
+          }
         }
-        Spacer().frame(width: 4)
-        icon("ellipsis", "日历设置", .go(.settings), fill: true, circle: true, size: 24)
-        Spacer().frame(width: 4)
-        icon("minus", "隐藏日历", .hideWindow, fill: true, circle: true, size: 24)
       }
     } else {
       HStack(spacing: 0) {
@@ -333,29 +444,35 @@ struct CalendarRoot: View {
         .tracking(-0.1)
         .monospacedDigit()
         .minimumScaleFactor(0.84)
-        .frame(width: 88, alignment: .leading)
+        .frame(minWidth: 88, alignment: .leading)
         .animation(still ? nil : .easeInOut(duration: 0.18), value: grid.title)
-      Button {
-        model.send(.toggle)
-      } label: {
-        HStack(spacing: 2.5) {
-          Text(compact ? "展开" : "收起").font(.system(size: 11.5, weight: .medium))
-          Image(systemName: "chevron.down").font(.system(size: 8.5, weight: .bold))
-            .rotationEffect(.degrees(Double(model.expansion) * 180)).accessibilityHidden(true)
-        }.frame(width: 49, height: 24).controlFace(filled: true, radius: 12)
-      }
-      Spacer().frame(width: 5)
-      Button {
-        model.send(.go(.main))
-      } label: {
-        Text("今天").font(.system(size: 11.5, weight: .medium))
-          .frame(width: 40, height: 24)
-          .controlFace(filled: true, radius: 12)
+      Spacer().frame(width: contentW >= 290 ? 10 : 0)
+      GlassGroup(spacing: 5) {
+        HStack(spacing: 5) {
+          Button {
+            model.send(.toggle)
+          } label: {
+            HStack(spacing: 2.5) {
+              Text(compact ? "展开" : "收起").font(.system(size: 11.5, weight: .medium))
+              Image(systemName: "chevron.down").font(.system(size: 8.5, weight: .bold))
+                .rotationEffect(.degrees(Double(model.expansion) * 180)).accessibilityHidden(true)
+            }.frame(width: 49, height: 24).controlFace(filled: true, radius: 12)
+          }
+          Button {
+            model.send(.go(.main))
+          } label: {
+            Text("今天").font(.system(size: 11.5, weight: .medium))
+              .frame(width: 40, height: 24)
+              .controlFace(filled: true, radius: 12)
+          }
+        }
       }
       Spacer(minLength: 4)
-      HStack(spacing: 1) {
-        icon("chevron.left", compact ? "上一周" : "上一月", grid.shift(-1), circle: true, size: 23)
-        icon("chevron.right", compact ? "下一周" : "下一月", grid.shift(1), circle: true, size: 23)
+      GlassGroup(spacing: 1) {
+        HStack(spacing: 1) {
+          icon("chevron.left", compact ? "上一周" : "上一月", grid.shift(-1), circle: true, size: 23)
+          icon("chevron.right", compact ? "下一周" : "下一月", grid.shift(1), circle: true, size: 23)
+        }
       }
     }
   }
@@ -363,7 +480,7 @@ struct CalendarRoot: View {
     HStack(spacing: 0) {
       ForEach(0..<7, id: \.self) { col in
         Text(grid.weekdayLabels[col])
-          .frame(width: 35)
+          .frame(width: cellW)
           .font(.system(size: 11.5, weight: .medium))
       }
     }.foregroundStyle(Accent.subtle(appearance))
@@ -389,17 +506,17 @@ struct CalendarRoot: View {
             if let d = g.day(col) {
               let marks = dayMarkers(for: d)
               DayButton(
-                day: d, height: h, week: true, today: d == data.today,
+                day: d, cellWidth: cellW, height: h, week: true, today: d == data.today,
                 selected: ui.page == .history(d), outside: false,
                 provider: ui.provider, primary: marks.first, secondary: marks.second
               ) {
                 model.send(.pickDay(d))
               }
             } else {
-              Color.clear.frame(width: 35, height: h)
+              Color.clear.frame(width: cellW, height: h)
             }
           }
-        }.frame(width: 245, height: areaHeight, alignment: .top))
+        }.frame(width: contentW, height: areaHeight, alignment: .top))
     }
     let focus = ui.page.focus ?? data.today
     let offset = focus.key - g.start.key
@@ -421,7 +538,7 @@ struct CalendarRoot: View {
               if let d = g.day(row * 7 + col) {
                 let marks = dayMarkers(for: d)
                 DayButton(
-                  day: d, height: rowH, week: false, today: d == data.today,
+                  day: d, cellWidth: cellW, height: rowH, week: false, today: d == data.today,
                   selected: ui.page == .history(d),
                   outside: d.month != g.anchor.month && (!isFocus || p > 0.35),
                   provider: ui.provider, primary: marks.first, secondary: marks.second,
@@ -430,7 +547,7 @@ struct CalendarRoot: View {
                   model.send(.pickDay(d))
                 }
               } else {
-                Color.clear.frame(width: 35, height: rowH)
+                Color.clear.frame(width: cellW, height: rowH)
               }
             }
           }
@@ -438,7 +555,7 @@ struct CalendarRoot: View {
           .offset(y: y)
         }
       }
-      .frame(width: 245, height: areaHeight, alignment: .top)
+      .frame(width: contentW, height: areaHeight, alignment: .top)
       .clipped()
     )
   }
@@ -450,6 +567,7 @@ struct DayButton: View {
   private typealias HoverState = SwiftUI.State<Bool>
   @HoverState private var hover: Bool = false
   let day: Day
+  var cellWidth: CGFloat = 35
   let height: CGFloat
   let week, today, selected, outside: Bool
   let provider: Provider
@@ -533,7 +651,7 @@ struct DayButton: View {
           }
         }.offset(y: week ? 7.6 : (compactRow ? 6.2 : 6.8))
       }
-      .frame(width: 35, height: height)
+      .frame(width: cellWidth, height: height)
       .contentShape(Rectangle())
       .onHover { hover = $0 }
     }

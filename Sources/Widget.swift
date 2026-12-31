@@ -432,6 +432,7 @@ final class CalendarModel: ObservableObject {
   var currentHeight: CGFloat {
     CGFloat(Span.week.height) + CGFloat(Span.month.height - Span.week.height) * expansion
   }
+  var currentWidth: CGFloat { CGFloat(display.state.panelWidth) }
 
   init(_ state: ScreenState, _ data: Snapshot, _ gemini: GeminiSnapshot = GeminiSnapshot(GeminiCache(), Date())) {
     display = Display(state: state, data: data, gemini: gemini)
@@ -456,10 +457,14 @@ final class CalendarModel: ObservableObject {
     surface?.update(deeper: state.deeper)
     let nextGemini = gemini ?? display.gemini
     let moving = animate && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-    if !animatingSpan && state.span != display.state.span {
+    if !animatingSpan && (state.span != display.state.span || state.panelWidth != display.state.panelWidth) {
       expansion = state.span == .month ? 1 : 0
       gridSpan = state.span
+      var tx = Transaction(animation: nil)
+      tx.disablesAnimations = true
+      withTransaction(tx) { display = Display(state: state, data: data, gemini: nextGemini) }
       applySurfaceHeight(currentHeight)
+      return
     }
     var transaction = Transaction(
       animation: moving ? .spring(response: 0.28, dampingFraction: 0.88, blendDuration: 0.08) : nil)
@@ -542,7 +547,7 @@ final class CalendarModel: ObservableObject {
     guard let surface else { return }
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    surface.frame = NSRect(x: 0, y: 0, width: CGFloat(Span.width), height: height.rounded(.toNearestOrAwayFromZero))
+    surface.frame = NSRect(x: 0, y: 0, width: currentWidth, height: height.rounded(.toNearestOrAwayFromZero))
     surface.layoutSubtreeIfNeeded()
     CATransaction.commit()
   }
@@ -555,7 +560,7 @@ final class CalendarModel: ObservableObject {
   }
 
   func makeSurface() -> CalendarSurface {
-    let rect = NSRect(x: 0, y: 0, width: CGFloat(Span.width), height: currentHeight)
+    let rect = NSRect(x: 0, y: 0, width: currentWidth, height: currentHeight)
     let host = CalendarHost(rootView: HostedCalendar(model: self))
     host.sizingOptions = []
     host.frame = rect
