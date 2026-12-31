@@ -1,56 +1,64 @@
-# quota-watch (AI 额度重置日历)
+<div align="center">
 
-A lightweight native macOS desktop widget (SwiftUI + AppKit + Rust core) that tracks public quota reset announcements for **OpenAI Codex** and **Google Gemini (Antigravity)**.
+# quota-watch · AI 额度重置日历
 
-Apple Silicon 原生桌面玻璃日历小组件（SwiftUI + AppKit + Rust 核心），同时追踪 **OpenAI Codex** 与 **Google Gemini（Antigravity）** 的公开额度重置公告。
+**简体中文** | [English](README.en.md)
+
+轻量级 macOS Apple Silicon 桌面玻璃小组件（SwiftUI + AppKit + Rust 核心），实时追踪 **OpenAI Codex** 与 **Google Gemini（Antigravity）** 的公开额度重置公告。
+
+</div>
 
 ---
 
-## Features / 功能亮点
+## 功能亮点
 
-- **Dual-Provider Switcher / 双源切换**：Top-left `[ Codex | Gemini ]` pill switcher. When the *inactive* provider receives a new announcement, its icon glows and pulses until you switch to it; the active provider stays calm.
-- **Compact & Expanded Calendar / 周历与月历**：`273 × 210 pt` week view and `273 × 322 pt` month view with a smooth 120Hz top-pinned animation. Clicking an adjacent-month gray day in month view highlights it in place without jumping months. Clicking either the **今天** button or today's date cell jumps back to today's home view; click **记录** to inspect today's records.
-- **Visual Design / 玻璃视觉**：Uses `NSGlassEffectView` on macOS 26+ (guarded `_variant = 11` glossy bubble lens with a `22%` black tint on macOS 27, falling back cleanly to public `.clear` when unavailable), layered over an `18%` black contrast underlay (`36%` when **加深背景** is enabled) with SwiftUI content rendered cleanly above the glass lens.
-- **Color Legend / 图标说明**：
-  - Codex: glacial blue 6-petal mark = automatic reset (`自动重置`), champagne gold 6-petal mark = banked reset card (`重置卡`).
-  - Gemini: soft iris 4-point star = bonus reset (`福利重置`), outlined star = optional limit/cache update (`额度调整`, toggleable in settings).
-- **Menu Bar & Settings / 菜单栏与设置**：Click the menu bar icon to bring the widget forward for 12 seconds; right-click the widget or menu bar icon to open settings (Gemini limit toggle, darker backdrop, lock position, launch at login, reset position, manual refresh, quit).
+- **双源切换**：左上角 `[ Codex | Gemini ]` 双 Logo 胶囊一键切换。**另一侧**收到新公告时会自动高亮闪烁并显示提示点；当前正在查看的一侧收到新消息不会闪烁。
+- **周历 / 月历无缝切换**：周历 `273 × 210 pt`，月历 `273 × 322 pt`，采用顶部锚定的 120Hz 四次缓出动画。
+- **自然的日历交互**：
+  - 月视图点击月初/月末的灰色跨月日期时原地高亮查看记录，**不会突然跳月**；
+  - 点击工具栏「**今天**」按钮或日历里的今天日期，效果统一为**回到当月/当周首页（显示下次重置预告）**；
+  - 点击右上角「**记录**」查看当天的重置记录。
+- **低模糊高透玻璃视觉**：macOS 26+ 使用 `NSGlassEffectView`（macOS 27 下启用受保护的 `_variant = 11` 高透泡泡玻璃 + `22%` 黑色 `tintColor`，不支持的系统自动回退公开 `.clear`）；下方默认垫 `18%` 黑色衬底保证浅色壁纸可读性，打开「加深背景」后提升至 `36%`；SwiftUI 前景独立置于玻璃层上方，文字和图标不发生折射畸变。
+- **图标说明**：
+  - **Codex**：冰银蓝六瓣结 = 自动重置，香槟金六瓣结 = 重置卡（Banked Reset）。
+  - **Gemini**：柔雾紫四角星 = 官方福利重置，空心四角星 = 可选的额度调整公告（可在设置中开关）。
+- **菜单栏与设置**：单击菜单栏日历图标可将窗口置前 12 秒；右键单击窗口或菜单栏图标打开设置（显示 Gemini 提额、加深背景、锁定位置、登录时自动启动、移回主屏右上角、手动刷新、退出）。
 
-## Architecture / 实现结构
+## 实现结构
 
-- `Core/calendar.rs`, `Core/lib.rs`, `Core/Calendar.h` — Dependency-free Rust static library handling UTC+8 civil calendar math, month grids, public HTML payload extraction (`initial-summary` & `gr-data`), normalization, deduplication, sorting, wakeup scheduling, and C ABI bridging.
-- `Sources/BrandMarks.swift` — Vector Codex / Gemini marks and unread-pulsing 2-logo header switcher.
-- `Sources/Clock.swift`, `Sources/Notices.swift`, `Sources/Storage.swift` — Calendar state machine, dual-provider models, and independent local JSON caches (`state.json`, `gemini.json`, `position.json`).
-- `Sources/Widget.swift`, `Sources/Renderer.swift`, `Sources/Panels.swift`, `Sources/Canvas.swift`, `Sources/Controller.swift` — AppKit borderless desktop panel, Liquid Glass container, SwiftUI views, miniature calendar leaf renderer, and refresh/login-item controller.
+- `Core/calendar.rs`、`Core/lib.rs`、`Core/Calendar.h` — 零第三方依赖的 Rust 静态库，负责北京时间（`UTC+8`）日历计算、整月网格、公开 HTML 数据提取（`initial-summary` 与 `gr-data`）、分类去重排序、定时唤醒时机与 C ABI 接口。
+- `Sources/BrandMarks.swift` — 矢量 Codex / Gemini Logo 与左上角双源闪烁切换胶囊。
+- `Sources/Clock.swift`、`Sources/Notices.swift`、`Sources/Storage.swift` — 日历状态机、双源数据模型与独立本地缓存（`state.json`、`gemini.json`、`position.json`）。
+- `Sources/Widget.swift`、`Sources/Renderer.swift`、`Sources/Panels.swift`、`Sources/Canvas.swift`、`Sources/Controller.swift` — AppKit 无边框桌面面板、玻璃容器、SwiftUI 视图、迷你日历叶绘制与刷新/自启控制器。
 
-## Privacy & Data Sources / 公开来源与隐私
+## 隐私与刷新机制
 
-- **Codex**: `https://whenreset.cn/zh/` (`id="initial-summary"`).
-- **Gemini / Antigravity**: `https://www.geminireset.net/` (`id="gr-data"`).
-- No JavaScript execution, no HTTP redirects, no cookies, no credentials, and no account sign-in.
-- Local storage stays exclusively in `~/Library/Application Support/CodexResetCalendar/` (`state.json`, `gemini.json`, `position.json`).
-- Refreshes at `:00`, `:15`, `:30`, `:45` (UTC+8) with `ETag` / `If-None-Match` (`304`) conditional requests, a `User-Agent` identifying `quota-watch/3.0 (+https://github.com/Ruaridh1014/quota-watch)`, and a 5-minute manual refresh cooldown; keeps the last cached data when offline.
+- **Codex**：仅读取 `https://whenreset.cn/zh/` 中的 `id="initial-summary"`。
+- **Gemini / Antigravity**：仅读取 `https://www.geminireset.net/` 中的 `id="gr-data"`。
+- 不执行网页脚本，不跟随重定向，不发送 Cookie，无需任何账号或凭据。
+- 数据仅保存在本机 `~/Library/Application Support/CodexResetCalendar/`（`state.json`、`gemini.json`、`position.json`）。
+- 按 **UTC+8（北京时间）** 每小时 `:00`、`:15`、`:30`、`:45` 定时刷新，附带 `ETag` / `If-None-Match`（`304`）条件请求，请求头标识 `quota-watch/3.0 (+https://github.com/Ruaridh1014/quota-watch)`，手动刷新冷却 5 分钟；离线时保留上次成功缓存。
 
-> Note: The UI is currently in Simplified Chinese and times are displayed in UTC+8 (Beijing Time).
+> 说明：当前界面为简体中文，所有日期与时刻固定按 **UTC+8（北京时间）** 计算与显示，不随系统时区变化。
 
-## Build & Test / 构建与测试
+## 构建与测试
 
-Requires Apple Silicon macOS with **Rust**, **Cargo**, **Swift 6**, and **macOS SDK 26/27**.
+环境要求：Apple Silicon Mac，已安装 **Rust**、**Cargo**、**Swift 6** 与 **macOS SDK 26/27**（零第三方包依赖）。
 
 ```bash
-./test.command    # Run Rust unit tests (6), Swift integration tests (424 assertions), and generate 14 preview PNGs
-./build.command   # Build and ad-hoc sign build/AI 额度重置日历.app
+./test.command    # 运行 Rust 单元测试（6 项）、Swift 集成测试（424 项断言）并生成 14 张排版样图
+./build.command   # 构建并临时签名 build/AI 额度重置日历.app
 ```
 
-> Note: `build/` outputs an ad-hoc signed `.app` (`io.github.ruaridh1014.quota-watch`). No third-party Cargo crates or Swift packages are required.
+> 说明：开源版默认 Bundle ID 为 `io.github.ruaridh1014.quota-watch`。
 
-## Credits & Data Attribution / 数据来源署名与免责声明
+## 数据来源署名与免责声明
 
-- **Codex reset announcements**: Data sourced from [**Codex, when reset?**](https://whenreset.cn/zh/) (independent tracker, not affiliated with OpenAI; see its [data guide](https://whenreset.cn/data-guide.html)). Requests run every 15 minutes with `ETag` / `If-None-Match` caching.
-- **Gemini / Antigravity reset announcements**: Data sourced from [**GeminiReset.net**](https://www.geminireset.net/) (independent tracker, not affiliated with Google; see its [Terms of Service](https://www.geminireset.net/terms-of-service/) and [API docs](https://www.geminireset.net/developers/)). Original content from GeminiReset.net is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); verbatim social media quotes remain the copyright of their original authors.
-- `quota-watch` is an independent, unofficial viewer and is **not** affiliated with, endorsed by, or sponsored by OpenAI or Google. Data is provided as-is from upstream public pages and may be delayed or incomplete.
-- **OpenAI / Codex** and **Google / Gemini / Antigravity** are trademarks of their respective owners.
+- **Codex 重置公告**：数据来自 [**Codex, when reset?**](https://whenreset.cn/zh/)（独立追踪项目，与 OpenAI 无隶属关系，详见其 [数据与订阅说明](https://whenreset.cn/data-guide.html)）。本程序每 15 分钟通过 `ETag` / `If-None-Match` 条件请求读取公开数据。
+- **Gemini / Antigravity 重置公告**：数据来自 [**GeminiReset.net**](https://www.geminireset.net/)（独立追踪项目，与 Google 无隶属关系，详见其 [Terms of Service](https://www.geminireset.net/terms-of-service/) 与 [API 文档](https://www.geminireset.net/developers/)）。GeminiReset.net 原创内容采用 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 许可，原始社交媒体引述版权归原作者所有。
+- `quota-watch` 为独立非官方桌面查看工具，与 OpenAI 或 Google 无任何隶属、背书或合作关系；数据按上游公开页面原样展示，可能存在延迟或遗漏。
+- **OpenAI / Codex** 与 **Google / Gemini / Antigravity** 为各自所有者的商标。
 
-## License
+## 开源协议
 
-The source code of `quota-watch` is licensed under the [MIT License](LICENSE) © 2026 Ruaridh1014. This license applies **only to this repository's source code** and does **not** cover third-party data, upstream websites, or original social media posts.
+本项目源码采用 [MIT License](LICENSE) © 2026 Ruaridh1014。该协议**仅适用于本仓库源代码**，不覆盖第三方数据、上游网站内容或原始社交媒体帖文。
