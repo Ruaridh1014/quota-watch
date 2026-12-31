@@ -35,11 +35,11 @@ A lightweight native macOS desktop glass widget (SwiftUI + AppKit + Rust core) f
   - Unified `24pt` frosted pill/circle header controls (`记录`, `…`, `−`, `<`, `×`).
   - Uses `NSGlassEffectView` on macOS 26+ (guarded `_variant = 11` bubble lens on macOS 27 with its top/bottom specular rim softened to a satin sheen, falling back cleanly to `.clear`).
   - **Inset Grouped Settings Page**: Translucent rounded grouped cards inspired by macOS System Settings, muted tonal icon badges, status pill (`下次 HH:MM`), and 6 clean items.
-- **Refined Menu Bar, Context Menu & Liquid Glass Icon**: Features the minimalist smoked-glass "Reset Ring" app icon and a matching monochrome template menu bar icon. Left-click toggles the widget smoothly with no auto-hide (click **`−`** in the header to minimize back toward the menu bar); right-click opens a clean native menu with **`设置`** (Settings), **`显示日历`** (Show Calendar), a separator line, and **`退出`** (Quit).
+- **Refined Menu Bar, Context Menu & Liquid Glass Icon**: Features the minimalist smoked-glass "Calendar-Ring" app icon (a single-stroke calendar outline curling into a clockwise reset arrow with three forecast dots) and a matching monochrome template menu bar icon. Left-click toggles the widget smoothly with no auto-hide (click **`−`** in the header to minimize back toward the menu bar); right-click opens a clean native menu with **`设置`** (Settings), **`显示日历`** (Show Calendar), a separator line, and **`退出`** (Quit).
 
 ## Download & Install
 
-Download **`quota-watch-3.4.0-arm64-macOS.dmg`** from [**`v3.4.0` Release**](https://github.com/Ruaridh1014/quota-watch/releases/tag/v3.4.0) (Apple Silicon / `arm64`, macOS 13+; Liquid Glass on macOS 26+), open the disk image, and drag `额度重置日历.app` into `Applications`.
+Download **`quota-watch-3.4.1-arm64-macOS.dmg`** from [**`v3.4.1` Release**](https://github.com/Ruaridh1014/quota-watch/releases/tag/v3.4.1) (Apple Silicon / `arm64`, macOS 13+; Liquid Glass on macOS 26+), open the disk image, and drag `额度重置日历.app` into `Applications`.
 
 - The prebuilt bundle is **ad-hoc signed** with zero personal certificates or Team IDs — **no 7-day re-signing required**.
 - If Gatekeeper blocks first launch, allow it under **System Settings → Privacy & Security → Open Anyway**, or run:

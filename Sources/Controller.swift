@@ -123,18 +123,14 @@ final class CalendarController: NSObject, NSApplicationDelegate, NSMenuDelegate 
     if let menuItem { NSStatusBar.system.removeStatusItem(menuItem) }
   }
   private static func makeMenuBarIcon() -> NSImage {
-    let img = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
+    let img = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
       guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
       ctx.setAllowsAntialiasing(true)
       ctx.setShouldAntialias(true)
 
-      let center = CGPoint(x: rect.midX, y: rect.midY - 0.55)
-      let r: CGFloat = 5.4
-      let lw: CGFloat = 1.65
-      let arrowDeg: CGFloat = 86
-      let endDeg: CGFloat = 10
-      let aRad = arrowDeg * .pi / 180
-      let eRad = endDeg * .pi / 180
+      let left: CGFloat = 2.6, right: CGFloat = 15.0, bot: CGFloat = 2.5, top: CGFloat = 13.0
+      let r: CGFloat = 2.5
+      let lw: CGFloat = 1.45
 
       ctx.saveGState()
       ctx.beginTransparencyLayer(auxiliaryInfo: nil)
@@ -143,29 +139,46 @@ final class CalendarController: NSObject, NSApplicationDelegate, NSMenuDelegate 
       ctx.setLineCap(.round)
       ctx.setLineJoin(.round)
 
-      ctx.addArc(center: center, radius: r, startAngle: aRad, endAngle: eRad, clockwise: false)
+      let p = CGMutablePath()
+      p.move(to: CGPoint(x: right, y: 5.8))
+      p.addLine(to: CGPoint(x: right, y: bot + r))
+      p.addArc(center: CGPoint(x: right - r, y: bot + r), radius: r, startAngle: 0, endAngle: -.pi / 2, clockwise: true)
+      p.addLine(to: CGPoint(x: left + r, y: bot))
+      p.addArc(center: CGPoint(x: left + r, y: bot + r), radius: r, startAngle: -.pi / 2, endAngle: .pi, clockwise: true)
+      p.addLine(to: CGPoint(x: left, y: top - r))
+      p.addArc(center: CGPoint(x: left + r, y: top - r), radius: r, startAngle: .pi, endAngle: .pi / 2, clockwise: true)
+      p.addLine(to: CGPoint(x: right - r, y: top))
+      p.addArc(center: CGPoint(x: right - r, y: top - r), radius: r, startAngle: .pi / 2, endAngle: 0, clockwise: true)
+      let tip = CGPoint(x: right, y: 9.0)
+      p.addLine(to: tip)
+      ctx.addPath(p)
       ctx.strokePath()
 
-      let tip = CGPoint(x: center.x + r * cos(aRad), y: center.y + r * sin(aRad))
-      let tx = sin(aRad), ty = -cos(aRad)
-      let nx = cos(aRad), ny = sin(aRad)
-      let armLen = lw * 1.85
-      let back: CGFloat = -0.82
-      let wing: CGFloat = 0.72
-      let p1 = CGPoint(x: tip.x + (tx * back + nx * wing) * armLen, y: tip.y + (ty * back + ny * wing) * armLen)
-      let p2 = CGPoint(x: tip.x + (tx * back - nx * wing) * armLen, y: tip.y + (ty * back - ny * wing) * armLen)
-      ctx.move(to: p1)
+      ctx.beginPath()
+      ctx.move(to: CGPoint(x: tip.x - 1.9, y: tip.y + 1.9))
       ctx.addLine(to: tip)
-      ctx.addLine(to: p2)
+      ctx.addLine(to: CGPoint(x: tip.x + 1.9, y: tip.y + 1.9))
+      ctx.strokePath()
+
+      for px in [CGFloat(5.8), CGFloat(11.8)] {
+        ctx.beginPath()
+        ctx.move(to: CGPoint(x: px, y: top + 1.85))
+        ctx.addLine(to: CGPoint(x: px, y: top + 2.95))
+        ctx.strokePath()
+      }
+
+      ctx.beginPath()
+      ctx.move(to: CGPoint(x: 5.0, y: 9.6))
+      ctx.addLine(to: CGPoint(x: 10.6, y: 9.6))
       ctx.strokePath()
       ctx.endTransparencyLayer()
       ctx.restoreGState()
 
-      let dotRad: CGFloat = 47 * .pi / 180
-      let dotR: CGFloat = 1.1
-      let dc = CGPoint(x: center.x + r * cos(dotRad), y: center.y + r * sin(dotRad))
       ctx.setFillColor(NSColor.black.cgColor)
-      ctx.fillEllipse(in: CGRect(x: dc.x - dotR, y: dc.y - dotR, width: dotR * 2, height: dotR * 2))
+      for dx in [CGFloat(6.1), CGFloat(8.8), CGFloat(11.5)] {
+        let rr: CGFloat = (dx == 6.1) ? 0.72 : 0.95
+        ctx.fillEllipse(in: CGRect(x: dx - rr, y: 5.95 - rr, width: rr * 2, height: rr * 2))
+      }
       return true
     }
     img.isTemplate = true
