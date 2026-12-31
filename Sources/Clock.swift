@@ -77,7 +77,7 @@ enum Page: Hashable {
 }
 enum Provider: String, Codable, Hashable {
   case codex, gemini
-  var title: String { self == .codex ? "Codex" : "Gemini" }
+  var title: String { self == .codex ? "Codex" : "Antigravity" }
   var other: Provider { self == .codex ? .gemini : .codex }
 }
 

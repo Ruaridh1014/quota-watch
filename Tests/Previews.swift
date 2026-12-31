@@ -52,6 +52,7 @@ private struct StaticSwitch: ToggleStyle {
     // Desktop compositing and platform switches are verified in the live panel.
     let foreground = CalendarRoot(model: model).toggleStyle(StaticSwitch())
       .environment(\.colorScheme, .dark)
+      .environment(\.pointingHandEnabled, false)
       .frame(width: CGFloat(Span.width), height: CGFloat(span.height))
     let isolated = ImageRenderer(content: foreground)
     isolated.scale = 2

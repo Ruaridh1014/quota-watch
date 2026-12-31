@@ -5,6 +5,71 @@ enum Phase: Int, Codable { case announced, confirmed, unconfirmed }
 enum Stage: Int32 { case future, elapsed, done }
 let noReset = "暂无下次重置预告"
 
+enum PlanCondition {
+  /// Extracts a concise plan/tier restriction label like "(Plus以上)" or "(Pro以上)"
+  /// from structured upstream audience/scope fields. Returns nil when unrestricted or unspecified.
+  static func label(from raw: String?) -> String? {
+    guard let text = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else {
+      return nil
+    }
+    let lower = text.lowercased()
+    if lower.contains("not specified") || text.contains("未注明") {
+      return nil
+    }
+    // Antigravity scopes such as "All Antigravity quotas; Carbon for paid Pro, Hydrogen for all" cover everyone.
+    if lower.contains("all antigravity") && lower.contains("for all") {
+      return nil
+    }
+    let hasPaid = lower.contains("paid") || text.contains("付费")
+    let hasGo = lower.range(of: #"\bgo\b"#, options: .regularExpression) != nil
+    let hasPlus = lower.range(of: #"\bplus\b"#, options: .regularExpression) != nil
+    let hasPro500 = lower.range(of: #"\bpro\s*500\b"#, options: .regularExpression) != nil
+    let hasPro = lower.range(of: #"\bpro\b"#, options: .regularExpression) != nil
+    let hasUltra = lower.range(of: #"\bultra\b"#, options: .regularExpression) != nil
+    let hasBusiness = lower.range(of: #"\bbusiness\b"#, options: .regularExpression) != nil
+    if (lower.contains("all antigravity") || lower.contains("for all")) && !hasPaid {
+      return nil
+    }
+    if hasGo && hasPlus { return "(Go以上)" }
+    if hasPlus && (hasPro || hasBusiness) { return "(Plus以上)" }
+    if hasPlus { return "(仅Plus)" }
+    if hasPro500 { return "(Pro 500)" }
+    if hasPro { return "(Pro以上)" }
+    if hasUltra { return "(仅Ultra)" }
+    if hasBusiness { return "(Business)" }
+    if hasPaid { return "(付费套餐)" }
+    return nil
+  }
+}
+
+enum ResetAction {
+  /// Returns a concise manual-action label ending in "重置" when a non-card reset
+  /// requires active user interaction (e.g. clicking a holiday hat icon), or nil otherwise.
+  static func label(title: String = "", quote: String = "", published: Date? = nil, kind: Kind = .auto) -> String? {
+    // Codex banked reset cards are excluded per user requirement.
+    guard kind != .card else { return nil }
+    // Known Antigravity 2026-12-24 holiday reset (Beijing 2026-12-25 06:51) required clicking the Santa hat icon.
+    if let published, abs(published.timeIntervalSince1970 - 1_798_152_684) <= 120 {
+      return "点帽子重置"
+    }
+    let blob = (title + " " + quote).lowercased()
+    // Exclude author-side phrasing like "my reset button" / "reset button pressed".
+    if blob.contains("santa hat") || blob.contains("holiday hat") || blob.contains("点帽子") || blob.contains("圣诞帽") {
+      return "点帽子重置"
+    }
+    if blob.contains("click the button") || blob.contains("click button") || blob.contains("点击按钮") {
+      return "点按钮重置"
+    }
+    if blob.contains("claim your reset") || blob.contains("redeem") || blob.contains("领取后重置") || blob.contains("手动领取") {
+      return "领取后重置"
+    }
+    if blob.contains("手动重置") {
+      return "手动重置"
+    }
+    return nil
+  }
+}
+
 // Codable keeps the 2.6/2.7 cache schema. Only plain values cross the Rust boundary.
 struct Notice: Codable, Equatable {
   var kind: Kind
@@ -14,6 +79,9 @@ struct Notice: Codable, Equatable {
   var deadline: Bool
   var dayOnly: Bool?
   var approximate: Bool
+  var scope: String? = nil
+  var actionHint: String? = nil
+  var conditionLabel: String? { PlanCondition.label(from: scope) }
   var bridge: RCNotice {
     RCNotice(
       published: published.ticks, start: start?.ticks ?? .min, end: end?.ticks ?? .min,
@@ -30,7 +98,13 @@ struct Notice: Codable, Equatable {
     }
   }
   func timing(_ now: Date) -> String { label(now, false) }
-  func history(_ now: Date) -> String { label(now, true) }
+  func history(_ now: Date) -> String {
+    let base = label(now, true)
+    if kind != .card, let action = actionHint, base.hasSuffix("已重置") {
+      return String(base.dropLast(3)) + action
+    }
+    return base
+  }
 }
 extension Notice {
   init(fromRust n: RCNotice) {
@@ -47,9 +121,22 @@ struct Feed: Codable {
   var delayed: Bool
   var sourceCheck: Date?
   mutating func sort() {
+    var meta = [String: (String?, String?)]()
+    for e in events {
+      if e.scope != nil || e.actionHint != nil {
+        meta["\(e.published.ticks)|\(e.kind.rawValue)|\(e.status.rawValue)"] = (e.scope, e.actionHint)
+      }
+    }
     var rows = events.map(\.bridge)
     if rows.withUnsafeMutableBufferPointer({ rc_sort($0.baseAddress, $0.count) }) == 1 {
-      events = rows.map(Notice.init(fromRust:))
+      events = rows.map { r in
+        var item = Notice(fromRust: r)
+        if let m = meta["\(r.published)|\(r.kind)|\(r.phase)"] {
+          item.scope = m.0
+          item.actionHint = m.1
+        }
+        return item
+      }
     }
   }
   static func parse(_ data: Data) -> Feed? {
@@ -93,12 +180,28 @@ struct Feed: Codable {
     let direct = raw(summary["directReset"] as? Object ?? [:])
     let bank = raw(summary["bankedReset"] as? Object ?? [:])
     var rows = [RCNotice]()
+    var scopes = [String: String]()
+    var hints = [String: String]()
     rows.reserveCapacity(min(1000, history.count))
     for row in history.prefix(1000) {
       var n = RCNotice()
       switch rc_normalize(raw(row), direct, bank, &n) {
       case 0: continue
-      case 1: rows.append(n)
+      case 1:
+        rows.append(n)
+        let key = "\(n.published)|\(n.kind)|\(n.phase)"
+        let aud = text(row, "audience")
+        let fallbackAud = text(row, "audienceZh")
+        let chosen = !aud.isEmpty ? aud : (!fallbackAud.isEmpty ? fallbackAud : text(row, "scope"))
+        if !chosen.isEmpty {
+          scopes[key] = chosen
+        }
+        if let hint = ResetAction.label(
+          title: text(row, "summaryZh"), quote: text(row, "note"),
+          published: nil, kind: Kind(rawValue: Int(n.kind)) ?? .auto)
+        {
+          hints[key] = hint
+        }
       default: return nil
       }
     }
@@ -108,8 +211,15 @@ struct Feed: Codable {
     let freshness = summary["freshness"] as? Object ?? [:]
     let check = stamp(freshness, "lastCheckedAt")
     guard check != Int64.min + 1 else { return nil }
+    let notices = rows.map { r -> Notice in
+      var item = Notice(fromRust: r)
+      let key = "\(r.published)|\(r.kind)|\(r.phase)"
+      item.scope = scopes[key]
+      item.actionHint = hints[key]
+      return item
+    }
     return Feed(
-      events: rows.map(Notice.init(fromRust:)),
+      events: notices,
       delayed: freshness["reviewDelayed"] as? Bool == true || tag(freshness, "state") == 9,
       sourceCheck: check == .min ? nil : Date(ticks: check))
   }
@@ -120,10 +230,55 @@ enum Reply {
   case same
   case failed(String)
 }
+enum CodexForecast {
+  private static func roundedDeadline(_ date: Date) -> Date {
+    let sec = Int(floor(date.timeIntervalSince1970))
+    return sec % 60 == 59 ? Date(timeIntervalSince1970: Double(sec + 1)) : date
+  }
+  private static func inRange(_ date: Date) -> Bool {
+    (-62_135_625_600...253_402_300_800).contains(date.timeIntervalSince1970)
+  }
+  /// Parses `official_signal` (preferred) or `teased_window` from `https://codex-reset.com/api/forecast`.
+  /// Returns `nil` only when the payload itself is malformed; returns `Notice??` wrapped via Result/struct.
+  static func parse(_ data: Data) -> (ok: Bool, notice: Notice?) {
+    typealias Object = [String: Any]
+    guard let root = try? JSONSerialization.jsonObject(with: data) as? Object,
+      root["probabilities"] is Object || root["mode"] is String
+    else { return (false, nil) }
+    let lastReset: Date? = (root["last_reset_at"] as? String).flatMap(Beijing.parse)
+    func extract(_ key: String, requireDeadline: Bool) -> Notice? {
+      guard let sig = root[key] as? Object,
+        let atStr = sig["at"] as? String, let published = Beijing.parse(atStr), inRange(published),
+        let window = sig["window"] as? Object,
+        let endStr = window["end_at"] as? String, let rawEnd = Beijing.parse(endStr), inRange(rawEnd)
+      else { return nil }
+      if requireDeadline, let kind = window["target_kind"] as? String, kind != "deadline" {
+        return nil
+      }
+      if let lastReset, lastReset >= published { return nil }
+      let end = roundedDeadline(rawEnd)
+      guard end > published else { return nil }
+      return Notice(
+        kind: .auto, status: .announced, published: published, start: nil, end: end,
+        deadline: true, dayOnly: false, approximate: false)
+    }
+    if let official = extract("official_signal", requireDeadline: true) {
+      return (true, official)
+    }
+    if let teased = extract("teased_window", requireDeadline: false) {
+      return (true, teased)
+    }
+    return (true, nil)
+  }
+}
+
 struct Cache: Codable {
   var feed: Feed?
   var attempt, success: Date?
   var tag, error: String?
+  // Optional forecast window from codex-reset.com/api/forecast used when whenreset.cn omits a deadline.
+  var forecast: Notice?
+  var forecastAttempt: Date?
   mutating func apply(_ result: Reply, _ now: Date) {
     attempt = now
     switch result {
@@ -148,7 +303,11 @@ struct Snapshot {
   let wake: Date
   var headline: String { reset?.timing(now) ?? noReset }
   var latestID: String? {
-    guard let latest = eventsList.first else { return nil }
+    let eventLatest = eventsList.first
+    if let r = reset, eventLatest == nil || r.published > eventLatest!.published {
+      return "\(r.published.ticks)|\(r.kind.rawValue)|\(r.eventTime.ticks)|\(r.status.rawValue)"
+    }
+    guard let latest = eventLatest else { return nil }
     return "\(latest.published.ticks)|\(latest.kind.rawValue)|\(latest.eventTime.ticks)|\(latest.status.rawValue)"
   }
   private let eventsList: [Notice]
@@ -167,9 +326,9 @@ struct Snapshot {
           values.baseAddress, values.count, now.ticks, source, stale ? 1 : 0, days.baseAddress)
       }
     }
-    reset = state.reset < 0 ? nil : events[Int(state.reset)]
+    var resolvedReset: Notice? = state.reset < 0 ? nil : events[Int(state.reset)]
     card = state.card < 0 ? nil : events[Int(state.card)]
-    wake = Date(ticks: state.wake)
+    var nextWake = Date(ticks: state.wake)
     failed = cache.error != nil
     delayed = state.delayed == 1
     for (index, n) in events.enumerated() {
@@ -181,6 +340,21 @@ struct Snapshot {
         days[day, default: Entries()].card = n
       }
     }
+    // Supplement missing deadline with codex-reset.com forecast when no curated deadline exists
+    // and no confirmed reset has landed at or after the forecast announcement.
+    if resolvedReset == nil, let f = cache.forecast, let end = f.end, end > now {
+      let superseded = events.contains {
+        $0.kind == .auto && $0.status == .confirmed && $0.published >= f.published
+      }
+      if !superseded {
+        resolvedReset = f
+        let day = Day(f.eventTime)
+        if days[day]?.auto == nil { days[day, default: Entries()].auto = f }
+        if f.eventTime > now { nextWake = min(nextWake, f.eventTime) }
+      }
+    }
+    reset = resolvedReset
+    wake = nextWake
   }
 }
 
@@ -207,7 +381,8 @@ struct GeminiNotice: Codable, Equatable {
     if clean.count > 14 { return "Antigravity" }
     return clean
   }
-  var summaryTitle: String { "福利重置" }
+  var summaryTitle: String { "自动重置" }
+  var conditionLabel: String? { PlanCondition.label(from: scope) }
   var timeLabel: String {
     let day = Day(published)
     return "\(day.month)月\(day.day)日 \(Beijing.time(published))"
@@ -215,11 +390,14 @@ struct GeminiNotice: Codable, Equatable {
   var historyValue: String {
     historyValue(now: .distantFuture)
   }
+  var actionLabel: String? {
+    ResetAction.label(title: title, quote: "", published: published, kind: .auto)
+  }
   func historyValue(now: Date) -> String {
     if published > now {
       return "\(Beijing.time(published))   待重置"
     }
-    return "\(Beijing.time(published))   已重置"
+    return "\(Beijing.time(published))   " + (actionLabel ?? "已重置")
   }
 }
 
@@ -266,10 +444,34 @@ enum GeminiReply {
   case failed(String)
 }
 
+enum AntigravityBackup {
+  /// Parses the real-time latest reset from `https://geminireset.app/api/v1/latest`.
+  static func parse(_ data: Data) -> (ok: Bool, notice: GeminiNotice?) {
+    typealias Object = [String: Any]
+    guard let root = try? JSONSerialization.jsonObject(with: data) as? Object,
+      let latest = root["latest"] as? Object
+    else { return (false, nil) }
+    let kind = (latest["kind"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    guard kind == "quota_reset" else { return (true, nil) }
+    let scope = (latest["scope"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    let iso = (latest["announcedAt"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    guard let ts = Beijing.parse(iso),
+      (-62_135_625_600...253_402_300_800).contains(ts.timeIntervalSince1970)
+    else { return (false, nil) }
+    let titleObj = latest["title"] as? Object
+    let title = ((titleObj?["zh"] as? String) ?? (titleObj?["en"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    let author = (latest["author"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    return (true, GeminiNotice(published: ts, kind: .reset, title: title, scope: scope, author: author))
+  }
+}
+
 struct GeminiCache: Codable {
   var feed: GeminiFeed?
   var attempt, success: Date?
   var tag, error: String?
+  // Optional latest reset backup from geminireset.app/api/v1/latest.
+  var backupLatest: GeminiNotice?
+  var backupAttempt: Date?
   mutating func apply(_ result: GeminiReply, _ now: Date) {
     attempt = now
     switch result {
@@ -299,7 +501,15 @@ struct GeminiSnapshot {
     self.now = now
     today = Day(now)
     failed = cache.error != nil
-    let resets = (cache.feed?.events ?? []).filter { $0.kind == .reset }
+    var resets = (cache.feed?.events ?? []).filter { $0.kind == .reset }
+    // Merge backup latest reset if newer (with 60s dedup tolerance against the primary ledger).
+    if let b = cache.backupLatest, b.kind == .reset {
+      let duplicate = resets.contains { abs($0.published.timeIntervalSince(b.published)) <= 60 }
+      if !duplicate {
+        resets.append(b)
+        resets.sort { $0.published > $1.published }
+      }
+    }
     latestID = resets.first?.id
     latestReset = resets.first { $0.published <= now }
     upcomingReset = resets.filter { $0.published > now }.min { $0.published < $1.published }

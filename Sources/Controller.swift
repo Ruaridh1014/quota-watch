@@ -12,6 +12,8 @@ final class CalendarController: NSObject, NSApplicationDelegate {
   var geminiSnapshot = GeminiSnapshot(GeminiCache(), Date())
   private var geminiBusy = false
   private var codexBusy = false
+  private var forecastBusy = false
+  private var agBackupBusy = false
   private var manualCodexPending = false
   private var manualGeminiPending = false
   private var manualCodexError: String?
@@ -421,11 +423,19 @@ final class CalendarController: NSObject, NSApplicationDelegate {
     plan(at: nextWakeDate())
     var fetchCodex = !codexBusy && (manual || Beijing.due(now, last: cache.attempt))
     var fetchGemini = !geminiBusy && (manual || Beijing.due(now, last: geminiCache.attempt))
+    var fetchForecast = !forecastBusy && (manual || Beijing.due(now, last: cache.forecastAttempt))
+    var fetchAgBackup = !agBackupBusy && (manual || Beijing.due(now, last: geminiCache.backupAttempt))
     if manual {
       if cache.cooldown(now) > 0 { fetchCodex = false }
+      if cache.forecastAttempt.map({ Int(rc_cooldown(now.ticks, $0.ticks)) }) ?? 0 > 0 {
+        fetchForecast = false
+      }
       if geminiCache.cooldown(now) > 0 { fetchGemini = false }
-      if !fetchCodex && !fetchGemini {
-        if codexBusy || geminiBusy {
+      if geminiCache.backupAttempt.map({ Int(rc_cooldown(now.ticks, $0.ticks)) }) ?? 0 > 0 {
+        fetchAgBackup = false
+      }
+      if !fetchCodex && !fetchGemini && !fetchForecast && !fetchAgBackup {
+        if codexBusy || geminiBusy || forecastBusy || agBackupBusy {
           repaint()
           return
         }
@@ -450,6 +460,13 @@ final class CalendarController: NSObject, NSApplicationDelegate {
       }
       request.start(cache.feed == nil ? nil : cache.tag)
     }
+    if fetchForecast {
+      forecastBusy = true
+      let request = PublicRequest(forecast: { [weak self] result in
+        DispatchQueue.main.async { self?.receivedForecast(result) }
+      })
+      request.start(nil)
+    }
     if fetchGemini {
       geminiBusy = true
       if manual {
@@ -461,12 +478,47 @@ final class CalendarController: NSObject, NSApplicationDelegate {
       })
       request.start(geminiCache.feed == nil ? nil : geminiCache.tag)
     }
-    ui.busy = codexBusy || geminiBusy
+    if fetchAgBackup {
+      agBackupBusy = true
+      let request = PublicRequest(antigravityBackup: { [weak self] result in
+        DispatchQueue.main.async { self?.receivedAntigravityBackup(result) }
+      })
+      request.start(nil)
+    }
+    ui.busy = codexBusy || geminiBusy || forecastBusy || agBackupBusy
+    repaint()
+  }
+  private func receivedAntigravityBackup(_ result: (ok: Bool, notice: GeminiNotice?)?) {
+    agBackupBusy = false
+    ui.busy = codexBusy || geminiBusy || forecastBusy || agBackupBusy
+    let now = Date()
+    geminiCache.backupAttempt = now
+    if let parsed = result {
+      geminiCache.backupLatest = parsed.notice
+    }
+    geminiSnapshot = GeminiSnapshot(geminiCache, now)
+    updateUnread(for: .gemini, latestID: geminiSnapshot.latestID)
+    _ = store.save(geminiCache, "gemini.json")
+    plan(at: nextWakeDate())
+    repaint()
+  }
+  private func receivedForecast(_ result: (ok: Bool, notice: Notice?)?) {
+    forecastBusy = false
+    ui.busy = codexBusy || geminiBusy || forecastBusy || agBackupBusy
+    let now = Date()
+    cache.forecastAttempt = now
+    if let parsed = result {
+      cache.forecast = parsed.notice
+    }
+    snapshot = Snapshot(cache, now)
+    updateUnread(for: .codex, latestID: snapshot.latestID)
+    _ = store.save(cache, "state.json")
+    plan(at: nextWakeDate())
     repaint()
   }
   private func received(_ reply: Reply, manual: Bool) {
     codexBusy = false
-    ui.busy = codexBusy || geminiBusy
+    ui.busy = codexBusy || geminiBusy || forecastBusy || agBackupBusy
     let now = Date()
     cache.apply(reply, now)
     snapshot = Snapshot(cache, now)
@@ -491,7 +543,7 @@ final class CalendarController: NSObject, NSApplicationDelegate {
   }
   private func receivedGemini(_ reply: GeminiReply, manual: Bool) {
     geminiBusy = false
-    ui.busy = codexBusy || geminiBusy
+    ui.busy = codexBusy || geminiBusy || forecastBusy || agBackupBusy
     let now = Date()
     geminiCache.apply(reply, now)
     geminiSnapshot = GeminiSnapshot(geminiCache, now)
@@ -499,10 +551,10 @@ final class CalendarController: NSObject, NSApplicationDelegate {
     if !store.save(geminiCache, "gemini.json") {
       if manualGeminiPending {
         manualGeminiPending = false
-        manualGeminiError = "无法保存 Gemini 缓存"
+        manualGeminiError = "无法保存 Antigravity 缓存"
         finishManualBatchIfDone()
       } else {
-        toast("无法保存 Gemini 缓存")
+        toast("无法保存 Antigravity 缓存")
       }
     } else if manualGeminiPending {
       manualGeminiPending = false

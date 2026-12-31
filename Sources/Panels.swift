@@ -23,9 +23,18 @@ extension CalendarRoot {
         HStack(spacing: 8) {
           VStack(alignment: .leading, spacing: 3) {
             if data.reset != nil {
-              Text("下次重置 · 北京时间")
-                .font(.system(size: 11.5, weight: .medium))
-                .foregroundStyle(Accent.subtle(appearance))
+              HStack(spacing: 4) {
+                Text("下次重置 · 北京时间")
+                  .font(.system(size: 11.5, weight: .medium))
+                  .foregroundStyle(Accent.subtle(appearance))
+                if let cond = data.reset?.conditionLabel {
+                  Text(cond)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(Accent.subtle(appearance).opacity(0.9))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                }
+              }
             }
             timing(data.headline, size: data.reset == nil ? 16 : 21.5, large: true)
           }
@@ -53,9 +62,18 @@ extension CalendarRoot {
     return HStack(spacing: 8) {
       VStack(alignment: .leading, spacing: 3) {
         if next != nil {
-          Text("下次重置 · 北京时间")
-            .font(.system(size: 11.5, weight: .medium))
-            .foregroundStyle(Accent.subtle(appearance))
+          HStack(spacing: 4) {
+            Text("下次重置 · 北京时间")
+              .font(.system(size: 11.5, weight: .medium))
+              .foregroundStyle(Accent.subtle(appearance))
+            if let cond = next?.conditionLabel {
+              Text(cond)
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(Accent.subtle(appearance).opacity(0.9))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            }
+          }
         }
         Text(nextLabel)
           .font(
@@ -79,18 +97,29 @@ extension CalendarRoot {
     }.frame(maxHeight: .infinity)
   }
   private func geminiSummaries(day: Day) -> some View {
-    let value = gemini.days[day]?.reset?.historyValue(now: gemini.now) ?? "—"
+    let entry = gemini.days[day]?.reset
+    let value = entry?.historyValue(now: gemini.now) ?? "—"
+    let cond = entry?.conditionLabel
     return HStack(spacing: 8) {
       Marker(provider: .gemini, secondary: false, size: 7.0).frame(width: 12)
-      Text("福利重置")
-        .font(.system(size: 12.5, weight: .medium))
-        .foregroundStyle(Accent.subtle(appearance))
-        .fixedSize(horizontal: true, vertical: false)
+      HStack(spacing: 3) {
+        Text("自动重置")
+          .font(.system(size: 12.5, weight: .medium))
+          .foregroundStyle(Accent.subtle(appearance))
+          .fixedSize(horizontal: true, vertical: false)
+        if let cond {
+          Text(cond)
+            .font(.system(size: 10.5, weight: .medium))
+            .foregroundStyle(Accent.subtle(appearance).opacity(0.88))
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+        }
+      }
       Spacer(minLength: 4)
       timing(value, size: 14)
     }
     .accessibilityElement(children: .combine)
-    .accessibilityLabel(Text("福利重置 " + value))
+    .accessibilityLabel(Text("自动重置" + (cond ?? "") + " " + value))
     .frame(maxHeight: .infinity)
   }
   func timing(_ value: String, size: CGFloat, large: Bool = false) -> some View {
@@ -117,15 +146,24 @@ extension CalendarRoot {
         if !auto { rule }
         HStack(spacing: 7) {
           Marker(auto: auto, size: 6).frame(width: 10)
-          Text(line.title)
-            .font(.system(size: 12, weight: .medium))
-            .foregroundStyle(Accent.subtle(appearance))
-            .fixedSize(horizontal: true, vertical: false)
+          HStack(spacing: 3) {
+            Text(line.title)
+              .font(.system(size: 12, weight: .medium))
+              .foregroundStyle(Accent.subtle(appearance))
+              .fixedSize(horizontal: true, vertical: false)
+            if let cond = line.condition {
+              Text(cond)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(Accent.subtle(appearance).opacity(0.88))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            }
+          }
           Spacer(minLength: 4)
           timing(line.value, size: 12.5)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text(line.title + " " + line.value))
+        .accessibilityLabel(Text(line.title + (line.condition ?? "") + " " + line.value))
         .frame(height: 36)
       }
     }.frame(maxHeight: .infinity)
@@ -313,7 +351,7 @@ extension CalendarRoot {
         }
         Spacer(minLength: 8)
         settingsLegend
-          .padding(.horizontal, 12)
+          .padding(.horizontal, 9)
           .frame(width: 245, height: 25)
           .background(Capsule().fill(cardFill))
           .overlay(Capsule().strokeBorder(cardStroke, lineWidth: 0.5).allowsHitTesting(false))
@@ -328,19 +366,21 @@ extension CalendarRoot {
     }.frame(height: max(1, model.currentHeight - 42), alignment: .top)
   }
   private var settingsLegend: some View {
-    HStack(spacing: compact ? 5 : 6) {
-      Marker(provider: .codex, secondary: false, size: compact ? 6.5 : 7.0)
+    HStack(spacing: compact ? 4.5 : 4) {
+      Marker(provider: .codex, secondary: false, size: compact ? 6.2 : 6.4)
       Text("自动")
-      Marker(provider: .codex, secondary: true, size: compact ? 6.5 : 7.0).padding(.leading, 2)
-      Text("重置卡")
-      Marker(provider: .gemini, secondary: false, size: compact ? 6.5 : 7.0).padding(.leading, 2)
-      Text("Gemini")
-      Spacer()
+      Marker(provider: .codex, secondary: true, size: compact ? 6.2 : 6.4).padding(.leading, 1)
+      Text("发重置卡")
+      Marker(provider: .gemini, secondary: false, size: compact ? 6.2 : 6.4).padding(.leading, 1)
+      Text("Antigravity")
+      Spacer(minLength: 2)
       Text("15分钟")
-        .font(.system(size: compact ? 10 : 10.5, weight: .medium))
+        .font(.system(size: compact ? 9.5 : 9.5, weight: .medium))
         .monospacedDigit()
     }
-    .font(.system(size: compact ? 10 : 10.5, weight: .medium))
+    .font(.system(size: compact ? 9.8 : 9.8, weight: .medium))
+    .lineLimit(1)
+    .fixedSize(horizontal: false, vertical: true)
     .foregroundStyle(Accent.subtle(appearance))
   }
   var refreshStatus: String {
@@ -414,6 +454,7 @@ private struct SettingsRowHoverBody: View {
   let configuration: ButtonStyle.Configuration
   let dark: Bool
   let still: Bool
+  @Environment(\.isEnabled) var enabled
   private typealias HoverState = SwiftUI.State<Bool>
   @HoverState private var hover: Bool = false
   var body: some View {
@@ -423,6 +464,7 @@ private struct SettingsRowHoverBody: View {
           configuration.isPressed ? (dark ? 0.14 : 0.10) : hover ? (dark ? 0.08 : 0.055) : 0
         )
       )
+      .overlay(PointingHandCursor(active: enabled))
       .onHover { hover = $0 }
       .animation(still ? nil : .easeOut(duration: 0.12), value: hover)
   }
@@ -430,18 +472,23 @@ private struct SettingsRowHoverBody: View {
 
 struct SummaryLine {
   let title, value: String
+  let condition: String?
   init(auto: Bool, day: Day?, data: Snapshot) {
     if let day {
-      title = auto ? "自动重置" : "重置卡"
+      title = auto ? "自动重置" : "发重置卡"
       let entry = data.days[day]
-      value = (auto ? entry?.auto : entry?.card)?.history(data.now) ?? "—"
+      let target = auto ? entry?.auto : entry?.card
+      value = target?.history(data.now) ?? "—"
+      condition = target?.conditionLabel
     } else if !auto, let card = data.card {
       let done = card.stage(data.now) == .done
-      title = done ? "重置卡" : "重置卡 · 手动"
+      title = done ? "发重置卡" : "发重置卡 · 手动"
       value = done ? "已发卡 · 需手动使用" : card.timing(data.now)
+      condition = card.conditionLabel
     } else {
       title = "自动重置"
       value = data.headline
+      condition = data.reset?.conditionLabel
     }
   }
 }

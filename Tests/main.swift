@@ -158,6 +158,25 @@ undatedAnnounced.start = nil
 undatedAnnounced.end = nil
 let undatedSnap = Snapshot(Cache(feed: Feed(events: [undatedAnnounced], delayed: false)), day("2026-12-31").midnight + 7200)
 expect(undatedSnap.days[day("2026-12-31")] == nil && undatedSnap.headline == noReset, "未定时自动重置预告不画幽灵蓝点")
+let forecastSample = Data(
+  #"{"mode":"announced","last_reset_at":"2026-12-30T01:37:03.000Z","official_signal":{"at":"2026-12-31T04:13:28.000Z","window":{"end_at":"2027-01-01T07:59:59.999Z","target_kind":"deadline"}}}"#.utf8)
+let parsedForecast = CodexForecast.parse(forecastSample)
+expect(parsedForecast.ok && parsedForecast.notice != nil, "解析 codex-reset.com 预告窗口")
+let mergedNow = Beijing.parse("2026-12-31T18:55:00+08:00")!
+var mergedCache = Cache(feed: Feed(events: [undatedAnnounced], delayed: false), forecast: parsedForecast.notice)
+let mergedSnap = Snapshot(mergedCache, mergedNow)
+expect(mergedSnap.headline == "明天 16:00 前", "无定时时融合预告显示明天 16:00 前")
+expect(mergedSnap.days[day("2027-01-01")]?.auto != nil, "融合预告在次日显示蓝点")
+let staleForecastSample = Data(
+  #"{"mode":"announced","last_reset_at":"2026-12-31T06:00:00.000Z","official_signal":{"at":"2026-12-31T04:13:28.000Z","window":{"end_at":"2027-01-01T07:59:59.999Z","target_kind":"deadline"}}}"#.utf8)
+expect(CodexForecast.parse(staleForecastSample).ok && CodexForecast.parse(staleForecastSample).notice == nil, "已落地重置不复活旧预告")
+var confirmedAfter = undatedAnnounced
+confirmedAfter.status = .confirmed
+confirmedAfter.published = Beijing.parse("2026-12-31T15:00:00+08:00")!
+mergedCache.feed = Feed(events: [confirmedAfter], delayed: false)
+expect(Snapshot(mergedCache, mergedNow).headline == noReset, "主源确认重置后抑制副源预告")
+let fReq = PublicRequest.request(nil, endpoint: PublicRequest.forecastEndpoint)
+expect(fReq.url?.absoluteString == "https://codex-reset.com/api/forecast" && !fReq.httpShouldHandleCookies, "副源预告匿名直连")
 var card = sample.events[0]
 card.kind = .card
 card.end = night + 3600
@@ -257,7 +276,48 @@ expect(badStore.loadGemini().feed?.events.first?.id == grFeed.events[0].id, "Gem
 let gReq = PublicRequest.request(nil, endpoint: PublicRequest.geminiEndpoint)
 expect(
   gReq.url?.absoluteString == "https://www.geminireset.net/" && !gReq.httpShouldHandleCookies
-    && gReq.value(forHTTPHeaderField: "Cookie") == nil, "Gemini 匿名直连")
+    && gReq.value(forHTTPHeaderField: "Cookie") == nil, "Antigravity 匿名直连")
+expect(Provider.gemini.title == "Antigravity", "界面显示名改为 Antigravity")
+let agBackupData = Data(
+  #"{"version":1,"latest":{"id":"999","scope":"antigravity","kind":"quota_reset","title":{"zh":"新年重置"},"author":"@_mohansolo","announcedAt":"2026-12-31T08:00:00.000Z"}}"#.utf8)
+let agBackupParsed = AntigravityBackup.parse(agBackupData)
+expect(agBackupParsed.ok && agBackupParsed.notice != nil, "解析 geminireset.app 备用源")
+var agMerged = gCache
+agMerged.backupLatest = agBackupParsed.notice
+let agMergedSnap = GeminiSnapshot(agMerged, day("2026-12-31").midnight + 17 * 3600)
+expect(agMergedSnap.days[day("2026-12-31")]?.reset != nil && agMergedSnap.latestID == agBackupParsed.notice?.id, "备用源补入更新的 Antigravity 重置")
+let agDupData = Data(
+  #"{"version":1,"latest":{"id":"2137657618319728735","scope":"antigravity","kind":"quota_reset","announcedAt":"2026-12-28T21:11:10.000Z"}}"#.utf8)
+var agDup = gCache
+agDup.backupLatest = AntigravityBackup.parse(agDupData).notice
+expect(GeminiSnapshot(agDup, cutoff).latestID == grFeed.events[0].id, "备用源 60 秒内重复公告自动去重")
+let agReq = PublicRequest.request(nil, endpoint: PublicRequest.antigravityBackupEndpoint)
+expect(agReq.url?.absoluteString == "https://geminireset.app/api/v1/latest" && !agReq.httpShouldHandleCookies, "Antigravity 备用源匿名直连")
+expect(PlanCondition.label(from: "Not specified") == nil && PlanCondition.label(from: "原帖未注明") == nil, "未注明条件不显示")
+expect(PlanCondition.label(from: "All plans") == nil && PlanCondition.label(from: "All Antigravity quotas; Carbon for paid Pro, Hydrogen for all") == nil, "全员不显示条件")
+expect(PlanCondition.label(from: "Plus users") == "(仅Plus)", "仅Plus")
+expect(PlanCondition.label(from: "All Plus, Pro, and Business users") == "(Plus以上)", "Plus以上")
+expect(PlanCondition.label(from: "Everyone on Go, Plus, Pro, and Business plans") == "(Go以上)", "Go以上")
+expect(PlanCondition.label(from: "Pro 500 users") == "(Pro 500)", "Pro 500")
+expect(PlanCondition.label(from: "Pro and Ultra users") == "(Pro以上)", "Pro以上")
+expect(PlanCondition.label(from: "All paid plans") == "(付费套餐)" && PlanCondition.label(from: "Paid plans") == "(付费套餐)", "付费套餐")
+expect(PlanCondition.label(from: "Problem fixed, propagation soon") == nil, "不误匹配 Pro 子串")
+let condFeedHtml = Data(
+  #"<html><script type="application/json" id="initial-summary">{"summary":{"history":[{"type":"global_reset","status":"announced","state":"announced","audience":"All Plus, Pro, and Business users","timeKind":"deadline","expectedEnd":"2026-12-28T00:00:00Z","publishedAt":"2026-12-27T01:21:52Z"}]}}</script></html>"#.utf8)
+let condFeed = Feed.parse(condFeedHtml)!
+expect(condFeed.events[0].conditionLabel == "(Plus以上)", "Codex 解析套餐条件")
+let condSnap = Snapshot(Cache(feed: condFeed), night)
+expect(SummaryLine(auto: true, day: nil, data: condSnap).condition == "(Plus以上)", "预告汇总携带条件")
+expect(SummaryLine(auto: true, day: day("2026-12-28"), data: condSnap).condition == "(Plus以上)", "记录汇总携带条件")
+let xmas = GeminiNotice(
+  published: Beijing.parse("2026-12-24T22:51:24Z")!, kind: .reset,
+  title: "Santa is in town with gifts, resetting Gemini quota on Antigravity", scope: "Gemini", author: "@_mohansolo")
+expect(xmas.historyValue(now: day("2026-12-26").midnight) == "06:51   点帽子重置", "圣诞帽主动重置显示操作文案")
+expect(ResetAction.label(title: "Reset button pressed", kind: .auto) == nil, "不误判作者自己的按钮表述")
+expect(ResetAction.label(title: "Click the Santa hat to reset", kind: .card) == nil, "Codex 重置卡除外")
+var manualNotice = condFeed.events[0]
+manualNotice.actionHint = "点帽子重置"
+expect(manualNotice.history(day("2026-12-29").midnight) == "08:00   点帽子重置", "主动操作非卡重置替换已重置")
 expect(Span.width == 273 && Span.week.height == 210 && Span.month.height == 322, "新版窗口尺寸")
 var docked = Position(x: 2150, top: 1406, locked: false)
 let main = CGRect(x: 0, y: 0, width: 2560, height: 1410)

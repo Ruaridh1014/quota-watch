@@ -63,6 +63,12 @@ struct Storage {
     } else if state.error == nil {
       return Cache()
     }
+    if let f = state.forecast {
+      let validDates = [f.start, f.end, f.published].compactMap { $0 }.allSatisfy {
+        (-62_135_625_600...253_402_300_800).contains($0.timeIntervalSince1970)
+      }
+      if !validDates { state.forecast = nil }
+    }
     return state
   }
   func loadGemini() -> GeminiCache {
@@ -76,6 +82,11 @@ struct Storage {
       state.feed?.events.sort { $0.published > $1.published }
     } else if state.error == nil {
       return GeminiCache()
+    }
+    if let b = state.backupLatest,
+      !(-62_135_625_600...253_402_300_800).contains(b.published.timeIntervalSince1970)
+    {
+      state.backupLatest = nil
     }
     return state
   }
@@ -93,9 +104,12 @@ struct Storage {
 /// A disposable, serial-delegate session. Reject redirection, client identity requests and HTTP auth.
 final class PublicRequest: NSObject, URLSessionDataDelegate, @unchecked Sendable {
   static let endpoint = URL(string: "https://whenreset.cn/zh/")!
+  static let forecastEndpoint = URL(string: "https://codex-reset.com/api/forecast")!
   static let geminiEndpoint = URL(string: "https://www.geminireset.net/")!
+  static let antigravityBackupEndpoint = URL(string: "https://geminireset.app/api/v1/latest")!
   static let maxBytes = 2_000_000
   private let targetURL: URL
+  private let expectedMime: String
   private var bytes = Data()
   private var tag: String?
   private var same = false
@@ -107,6 +121,7 @@ final class PublicRequest: NSObject, URLSessionDataDelegate, @unchecked Sendable
   }
   init(endpoint: URL = PublicRequest.endpoint, _ callback: @escaping (Reply) -> Void) {
     self.targetURL = endpoint
+    self.expectedMime = "text/html"
     self.callback = { result in
       switch result {
       case .success(let (data, etag)):
@@ -120,18 +135,45 @@ final class PublicRequest: NSObject, URLSessionDataDelegate, @unchecked Sendable
       }
     }
   }
+  init(forecast callback: @escaping ((ok: Bool, notice: Notice?)?) -> Void) {
+    self.targetURL = Self.forecastEndpoint
+    self.expectedMime = "application/json"
+    self.callback = { result in
+      switch result {
+      case .success(let (data, _)):
+        let parsed = CodexForecast.parse(data)
+        callback(parsed.ok ? parsed : nil)
+      case .failure:
+        callback(nil)
+      }
+    }
+  }
   init(gemini callback: @escaping (GeminiReply) -> Void) {
     self.targetURL = Self.geminiEndpoint
+    self.expectedMime = "text/html"
     self.callback = { result in
       switch result {
       case .success(let (data, etag)):
         if let feed = GeminiFeed.parse(data) {
           callback(.page(feed, etag))
         } else {
-          callback(.failed("Gemini 格式变化"))
+          callback(.failed("Antigravity 格式变化"))
         }
       case .failure(.same): callback(.same)
       case .failure(.failed(let reason)): callback(.failed(reason))
+      }
+    }
+  }
+  init(antigravityBackup callback: @escaping ((ok: Bool, notice: GeminiNotice?)?) -> Void) {
+    self.targetURL = Self.antigravityBackupEndpoint
+    self.expectedMime = "application/json"
+    self.callback = { result in
+      switch result {
+      case .success(let (data, _)):
+        let parsed = AntigravityBackup.parse(data)
+        callback(parsed.ok ? parsed : nil)
+      case .failure:
+        callback(nil)
       }
     }
   }
@@ -199,7 +241,7 @@ final class PublicRequest: NSObject, URLSessionDataDelegate, @unchecked Sendable
       http.statusCode == 304
       && dataTask.originalRequest?.value(forHTTPHeaderField: "If-None-Match") != nil
     valid =
-      http.statusCode == 200 && http.mimeType == "text/html"
+      http.statusCode == 200 && http.mimeType == expectedMime
       && http.expectedContentLength <= Self.maxBytes
     tag = Self.safe(http.value(forHTTPHeaderField: "ETag"))
     completionHandler(same || valid ? .allow : .cancel)

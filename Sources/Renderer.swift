@@ -26,13 +26,94 @@ enum Accent {
   static let destructive = Color(red: 0.68, green: 0.16, blue: 0.15)
 }
 
+private struct PointingHandEnabledKey: EnvironmentKey {
+  static let defaultValue = true
+}
+extension EnvironmentValues {
+  var pointingHandEnabled: Bool {
+    get { self[PointingHandEnabledKey.self] }
+    set { self[PointingHandEnabledKey.self] = newValue }
+  }
+}
+
+// Native macOS pointing-hand cursor region that works inside non-activating NSPanels
+// without intercepting clicks or SwiftUI hover tracking.
+private final class PointingHandNSView: NSView {
+  private var tracking: NSTrackingArea?
+  private var inside = false
+  var active = true {
+    didSet {
+      guard oldValue != active else { return }
+      window?.invalidateCursorRects(for: self)
+    }
+  }
+  override var isOpaque: Bool { false }
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+  override func resetCursorRects() {
+    discardCursorRects()
+    if active { addCursorRect(bounds, cursor: .pointingHand) }
+  }
+  override func updateTrackingAreas() {
+    if let tracking { removeTrackingArea(tracking) }
+    let area = NSTrackingArea(
+      rect: bounds,
+      options: [.cursorUpdate, .mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+      owner: self, userInfo: nil)
+    addTrackingArea(area)
+    tracking = area
+    super.updateTrackingAreas()
+  }
+  override func cursorUpdate(with event: NSEvent) {
+    if active { NSCursor.pointingHand.set() } else { super.cursorUpdate(with: event) }
+  }
+  override func mouseEntered(with event: NSEvent) {
+    inside = true
+    if active { NSCursor.pointingHand.set() }
+  }
+  override func mouseExited(with event: NSEvent) {
+    inside = false
+    if active { NSCursor.arrow.set() }
+  }
+  override func viewWillMove(toWindow newWindow: NSWindow?) {
+    if newWindow == nil && inside {
+      inside = false
+      NSCursor.arrow.set()
+    }
+    super.viewWillMove(toWindow: newWindow)
+  }
+}
+
+private struct PointingHandRepresentable: NSViewRepresentable {
+  var active: Bool
+  func makeNSView(context: Context) -> NSView {
+    let view = PointingHandNSView()
+    view.active = active
+    return view
+  }
+  func updateNSView(_ nsView: NSView, context: Context) {
+    (nsView as? PointingHandNSView)?.active = active
+  }
+}
+
+struct PointingHandCursor: View {
+  @Environment(\.pointingHandEnabled) var hostEnabled
+  var active = true
+  var body: some View {
+    if hostEnabled && active {
+      PointingHandRepresentable(active: true)
+    }
+  }
+}
+
 // Subtle physical press feedback for glass buttons; honors Reduce Motion.
 private struct GlassPressStyle: ButtonStyle {
   @Environment(\.accessibilityReduceMotion) var still
+  @Environment(\.isEnabled) var enabled
   func makeBody(configuration: Configuration) -> some View {
     configuration.label
       .scaleEffect(configuration.isPressed && !still ? 0.955 : 1)
       .opacity(configuration.isPressed ? 0.84 : 1)
+      .overlay(PointingHandCursor(active: enabled))
       .animation(
         still ? nil : .spring(response: 0.20, dampingFraction: 0.76), value: configuration.isPressed)
   }
@@ -378,9 +459,9 @@ struct DayButton: View {
   var label: String {
     let base = "\(day.year)年\(day.short)" + (today ? " 今天" : "")
     if provider == .codex {
-      return base + (primary ? " Codex自动重置" : "") + (secondary ? " Codex重置卡" : "")
+      return base + (primary ? " Codex自动重置" : "") + (secondary ? " Codex发重置卡" : "")
     }
-    return base + (primary ? " Gemini福利重置" : "")
+    return base + (primary ? " Antigravity自动重置" : "")
   }
   var body: some View {
     // Unified single-circle geometry for hover, selected, and today states (no wide ovals or double rings).
