@@ -146,7 +146,7 @@ extension CalendarRoot {
       ForEach(rows.indices, id: \.self) { index in
         let action = rows[index].0
         let label = rows[index].1
-        let toggle = (action == .lock || action == .startup || action == .contrast || action == .geminiLimits)
+        let toggle = (action == .lock || action == .startup || action == .contrast || action == .geminiLimits || action == .desktopWindow)
         HStack(spacing: 0) {
           Button {
             model.send(action)
@@ -177,7 +177,7 @@ extension CalendarRoot {
               }
             }
             .padding(.leading, 4).padding(.trailing, 4)
-            .frame(height: compact ? 20 : 30)
+            .frame(height: compact ? 18 : 27)
             .foregroundStyle(action == .go(.exit) ? warning : textColor)
             .controlFace(radius: 8)
           }
@@ -186,6 +186,7 @@ extension CalendarRoot {
           if toggle {
             let current: Bool = {
               switch action {
+              case .desktopWindow: return ui.showDesktopWindow
               case .lock: return ui.locked
               case .contrast: return ui.deeper
               case .geminiLimits: return ui.showGeminiLimits
@@ -198,7 +199,7 @@ extension CalendarRoot {
               .accessibilityLabel(Text(label))
               .padding(.leading, 4)
           }
-        }.frame(width: 245, height: compact ? 20 : 30)
+        }.frame(width: 245, height: compact ? 18 : 27)
       }
       Spacer(minLength: 2)
       rule.frame(width: 245)
@@ -235,6 +236,7 @@ extension CalendarRoot {
   }
   func settingsIcon(_ action: Action) -> String {
     switch action {
+    case .desktopWindow: return "macwindow"
     case .contrast: return "circle.lefthalf.filled"
     case .lock: return ui.locked ? "lock.fill" : "lock.open"
     case .startup: return "power"

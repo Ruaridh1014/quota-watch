@@ -28,7 +28,7 @@
 - **图标说明**：
   - **Codex**：冰银蓝六瓣结 = 自动重置，香槟金六瓣结 = 重置卡（Banked Reset）。
   - **Gemini**：柔雾紫四角星 = 官方福利重置，空心四角星 = 可选的额度调整公告（可在设置中开关）。
-- **菜单栏与设置**：单击菜单栏日历图标可将窗口置前 12 秒；右键单击窗口或菜单栏图标打开设置（显示 Gemini 提额、加深背景、锁定位置、登录时自动启动、移回主屏右上角、手动刷新、退出）。
+- **菜单栏与悬浮窗**：默认仅驻留菜单栏日历图标（避免和桌面小组件重复）；左键单击菜单栏图标可临时呼出完整日历 12 秒（再点立即收起），右键单击打开设置（**显示桌面悬浮窗**、显示 Gemini 提额、加深背景、锁定位置、登录时自动启动、移回主屏右上角、手动刷新、退出）。
 
 ## 实现结构
 
@@ -36,23 +36,32 @@
 - `Sources/BrandMarks.swift` — 矢量 Codex / Gemini Logo 与左上角双源闪烁切换胶囊。
 - `Sources/Clock.swift`、`Sources/Notices.swift`、`Sources/Storage.swift` — 日历状态机、双源数据模型与独立本地缓存（`state.json`、`gemini.json`、`position.json`）。
 - `Sources/Widget.swift`、`Sources/Renderer.swift`、`Sources/Panels.swift`、`Sources/Canvas.swift`、`Sources/Controller.swift` — AppKit 无边框桌面面板、玻璃容器、SwiftUI 视图、迷你日历叶绘制与刷新/自启控制器。
-- `WidgetExtension/`、`QuotaWatch.xcodeproj` — 可选的 macOS 14+ 原生 WidgetKit 桌面小组件扩展（含 `S3` 1×1 周历小号、`M1` 2×1 双源并排中号、`M2` 2×1 可切换周历中号）。
+- `WidgetExtension/`、`QuotaWatch.xcodeproj` — 可选的 macOS 14+ 原生 WidgetKit 桌面小组件扩展，包含 **4 款可交互小组件**：`S3`（1×1 周历小号）、`M1`（2×1 双源并排中号）、`M2`（2×1 可切换周历中号）、`L1`（2×2 完整月历大号）。
 
 ## 原生桌面小组件（WidgetKit · macOS 14+）
 
 <div align="center">
-<img src="docs/widgets-preview.png" alt="quota-watch 原生 WidgetKit 小组件预览" width="100%" />
-<sub>1×1 周历小号（S3）· 2×1 双源并排中号（M1）· 2×1 交互切换周历中号（M2）</sub>
+<img src="docs/widgets-preview.png" alt="quota-watch 4 款原生 WidgetKit 小组件预览" width="100%" />
+<sub>S3 周历小号（默认 / 点选日期）· M1 双源并排中号（预告 / 近期记录）· M2 可切换周历中号 · L1 完整月历大号（2×2）</sub>
 </div>
 
 <br>
 
-- 本仓库的 **Release 附件包 `v3.0.0`** 为**免签名悬浮窗版**，下载解压即用，不包含任何个人证书或 Team ID。
-- 如需在桌面右键「**编辑小组件**」添加原生 WidgetKit 小组件（系统要求必须签名）：
-  1. 用 Xcode 打开 `QuotaWatch.xcodeproj`（工程本身**不包含**任何 `DEVELOPMENT_TEAM`）。
-  2. 分别为 `QuotaWatch` 与 `QuotaWatchWidget` 两个 Target 选择你自己的 **Personal Team**（普通免费 Apple ID 即可，如提示 Bundle ID 已被占用，同步加上数字后缀并保持扩展前缀一致）。
-  3. 按 **⌘R** 运行一次并去桌面添加即可。免费证书每 7 天需重新签名一次。
-  4. 扩展仅声明 `app-sandbox` 与 `network.client` 权限（不依赖付费 App Groups），直接读取公开公告。
+- **4 款交互小组件**（所有按钮均在组件内就地生效，不误弹主窗口）：
+  - **S3 · AI 额度重置 · 周历（1×1）**：点任意日期查看当天记录，点右上角 `↻` 刷新；右键「编辑小组件」可切换 Codex / Gemini。
+  - **M1 · AI 额度重置 · 双源并排（2×1）**：左 Codex 右 Gemini，点任一侧切换预告与近期 2 条记录。
+  - **M2 · AI 额度重置 · 单源周历（2×1）**：点左上角胶囊直接切换 Codex / Gemini，点日期看当天记录，点右上角 `↻` 刷新。
+  - **L1 · AI 额度重置 · 完整月历（2×2）**：支持切换 Codex / Gemini、`<`/`>` 翻月、回「今天」、点选任意日期查看底部双行记录。
+- **关于玻璃外观说明**：
+  - 原生 WidgetKit 扩展受 macOS 限制，在「**默认**」模式下第三方小组件显示为磨砂暗灰/浅灰卡（苹果仅对自带时钟等系统扩展开启默认透明玻璃壳）。若希望全部原生小组件切换为透明液态玻璃，可在 **系统设置 → 外观 → 图标与小组件样式** 选择 **「透明（Clear）」**。
+  - 若想在「**默认**」模式下直接体验 `_variant = 11` 高透泡泡液态玻璃、120Hz 展开月历动画且无需 7 天续签，可在菜单栏图标右键开启 **「显示桌面悬浮窗」**。
+- **安装与签名**：
+  - 本仓库 **`v3.0.0` Release 附件包**为**免签名悬浮窗版**，下载解压即用，不含任何个人证书或 Team ID。
+  - 如需使用桌面「**编辑小组件**」里的 4 款原生 WidgetKit 小组件：
+    1. 用 Xcode 打开 `QuotaWatch.xcodeproj`（工程本身**不包含**任何 `DEVELOPMENT_TEAM`）。
+    2. 分别为 `QuotaWatch` 与 `QuotaWatchWidget` 选择你自己的 **Personal Team**（普通免费 Apple ID 即可；若提示 Bundle ID 已被占用，同步加数字后缀并保持扩展前缀一致）。
+    3. 按 **⌘R** 运行一次并去桌面添加即可。免费证书每 **7 天**需重新签名一次。
+    4. 扩展仅声明 `app-sandbox` 与 `network.client` 权限（不依赖付费 App Groups），直接读取公开公告。
 
 ## 隐私与刷新机制
 

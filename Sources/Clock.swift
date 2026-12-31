@@ -86,7 +86,7 @@ enum Action: Hashable {
   case pickDay(Day)
   case provider(Provider)
   case toggle, records, refresh, lock, startup, restore, quit, contrast, dismiss
-  case geminiLimits
+  case geminiLimits, desktopWindow
 }
 struct Grid {
   let span: Span
@@ -121,9 +121,9 @@ struct Grid {
 
 struct ScreenState {
   static let menu: [(Action, String)] = [
-    (.contrast, "加深背景"), (.geminiLimits, "显示 Gemini 提额"), (.lock, "锁定位置"),
-    (.startup, "登录时自动启动"), (.restore, "移回主屏右上角"), (.refresh, "立即刷新"),
-    (.go(.exit), "退出日历"),
+    (.desktopWindow, "显示桌面悬浮窗"), (.contrast, "加深背景"), (.geminiLimits, "显示 Gemini 提额"),
+    (.lock, "锁定位置"), (.startup, "登录时自动启动"), (.restore, "移回主屏右上角"),
+    (.refresh, "立即刷新"), (.go(.exit), "退出日历"),
   ]
   var provider: Provider = .codex
   var page: Page = .main
@@ -135,6 +135,7 @@ struct ScreenState {
   var startup = false
   var deeper = false
   var showGeminiLimits = false
+  var showDesktopWindow = false
   var unreadCodex = false
   var unreadGemini = false
   var message = ""

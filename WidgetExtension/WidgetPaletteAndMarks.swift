@@ -11,10 +11,12 @@ enum WidgetPalette {
   static let ink = Color(red: 0.06, green: 0.088, blue: 0.14)
 
   static func primary(_ scheme: ColorScheme) -> Color {
-    scheme == .dark ? Color(red: 0.975, green: 0.98, blue: 0.992) : Color(red: 0.06, green: 0.085, blue: 0.13)
+    scheme == .dark ? Color.white : Color(red: 0.05, green: 0.08, blue: 0.13)
   }
   static func secondary(_ scheme: ColorScheme) -> Color {
-    primary(scheme).opacity(scheme == .dark ? 0.76 : 0.62)
+    scheme == .dark
+      ? Color.white.opacity(0.84)
+      : Color(red: 0.08, green: 0.12, blue: 0.20).opacity(0.72)
   }
   static func accent(_ provider: Provider, _ scheme: ColorScheme) -> Color {
     if provider == .gemini { return scheme == .dark ? geminiDark : geminiLight }

@@ -30,6 +30,7 @@ final class CalendarController: NSObject, NSApplicationDelegate {
     ui.deeper = position.deeper ?? false
     ui.provider = position.activeProvider ?? .codex
     ui.showGeminiLimits = position.showGeminiLimits ?? false
+    ui.showDesktopWindow = position.showDesktopWindow ?? false
     ui.unreadCodex = position.unreadCodex ?? false
     ui.unreadGemini = position.unreadGemini ?? false
     cache = store.load()
@@ -103,13 +104,17 @@ final class CalendarController: NSObject, NSApplicationDelegate {
       self, selector: #selector(screenChanged), name: NSColor.systemColorsDidChangeNotification,
       object: nil)
     panel.level = desktopLevel
-    panel.orderFrontRegardless()
+    if ui.showDesktopWindow {
+      panel.orderFrontRegardless()
+      peek()
+    } else {
+      panel.orderOut(nil)
+    }
     refresh(false)
-    peek()
   }
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool
   {
-    if panel != nil { reveal(.main) }
+    if panel != nil && ui.showDesktopWindow { reveal(.main) }
     return false
   }
   func applicationWillTerminate(_ notification: Notification) {
@@ -121,6 +126,12 @@ final class CalendarController: NSObject, NSApplicationDelegate {
   @objc private func menuPressed(_ sender: Any?) {
     let event = NSApp.currentEvent
     let settings = event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true
+    if !ui.showDesktopWindow && panel.isVisible && !settings {
+      peekTimer?.invalidate()
+      peekTimer = nil
+      panel.orderOut(nil)
+      return
+    }
     reveal(settings ? .settings : .main)
   }
   private func reveal(_ page: Page) {
@@ -141,8 +152,12 @@ final class CalendarController: NSObject, NSApplicationDelegate {
       MainActor.assumeIsolated {
         guard let self else { return }
         self.peekTimer = nil
-        self.panel.level = self.desktopLevel
-        self.panel.orderFrontRegardless()
+        if self.ui.showDesktopWindow {
+          self.panel.level = self.desktopLevel
+          self.panel.orderFrontRegardless()
+        } else {
+          self.panel.orderOut(nil)
+        }
       }
     }
   }
@@ -243,6 +258,18 @@ final class CalendarController: NSObject, NSApplicationDelegate {
         position.unreadGemini = false
       }
       savePosition()
+    case .desktopWindow:
+      ui.showDesktopWindow.toggle()
+      position.showDesktopWindow = ui.showDesktopWindow
+      savePosition()
+      if ui.showDesktopWindow {
+        panel.level = desktopLevel
+        panel.orderFrontRegardless()
+      } else {
+        peekTimer?.invalidate()
+        peekTimer = nil
+        panel.orderOut(nil)
+      }
     case .toggle:
       changeSpan()
       return

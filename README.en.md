@@ -28,7 +28,7 @@ A lightweight native macOS desktop glass widget (SwiftUI + AppKit + Rust core) f
 - **Color Legend**:
   - **Codex**: glacial blue 6-petal mark = automatic reset, champagne gold 6-petal mark = banked reset card.
   - **Gemini**: soft iris 4-point star = bonus reset, outlined star = optional limit/cache update (toggleable in settings).
-- **Menu Bar & Settings**: Click the menu bar calendar icon to bring the widget forward for 12 seconds; right-click the widget or menu bar icon to open settings (Gemini limit toggle, darker backdrop, lock position, launch at login, reset position, manual refresh, quit).
+- **Menu Bar & Floating Window**: Launches as a lightweight menu bar icon by default (so it won't clutter your desktop alongside native widgets). Left-click the icon to peek the full calendar for 12 seconds (click again to hide); right-click to open settings (**Show Desktop Window**, Gemini limit toggle, darker backdrop, lock position, launch at login, reset position, manual refresh, quit).
 
 ## Architecture
 
@@ -36,23 +36,32 @@ A lightweight native macOS desktop glass widget (SwiftUI + AppKit + Rust core) f
 - `Sources/BrandMarks.swift` — Vector Codex / Gemini marks and unread-pulsing 2-logo header switcher.
 - `Sources/Clock.swift`, `Sources/Notices.swift`, `Sources/Storage.swift` — Calendar state machine, dual-provider models, and independent local JSON caches (`state.json`, `gemini.json`, `position.json`).
 - `Sources/Widget.swift`, `Sources/Renderer.swift`, `Sources/Panels.swift`, `Sources/Canvas.swift`, `Sources/Controller.swift` — AppKit borderless desktop panel, Liquid Glass container, SwiftUI views, miniature calendar leaf renderer, and refresh/login-item controller.
-- `WidgetExtension/`, `QuotaWatch.xcodeproj` — Optional native macOS 14+ WidgetKit extension providing 3 desktop widgets: `S3` (`systemSmall` 1×1 week strip), `M1` (`systemMedium` 2×1 dual side-by-side), and `M2` (`systemMedium` 2×1 interactive switchable week calendar).
+- `WidgetExtension/`, `QuotaWatch.xcodeproj` — Optional native macOS 14+ WidgetKit extension with **4 interactive desktop widgets**: `S3` (`systemSmall` 1×1 week strip), `M1` (`systemMedium` 2×1 dual side-by-side), `M2` (`systemMedium` 2×1 interactive switchable week calendar), and `L1` (`systemLarge` 2×2 full month calendar).
 
 ## Native Desktop Widgets (WidgetKit · macOS 14+)
 
 <div align="center">
-<img src="docs/widgets-preview.png" alt="quota-watch native WidgetKit preview" width="100%" />
-<sub>1×1 Week Strip (S3) · 2×1 Dual Side-by-Side (M1) · 2×1 Interactive Week Calendar (M2)</sub>
+<img src="docs/widgets-preview.png" alt="quota-watch 4 native WidgetKit widgets preview" width="100%" />
+<sub>S3 Small Week (default / selected date) · M1 Dual Medium (headline / recent) · M2 Switchable Week Medium · L1 Full Month Large (2×2)</sub>
 </div>
 
 <br>
 
-- The prebuilt **`v3.0.0` Release zip** ships the **ad-hoc signed floating desktop widget only** (zero personal certificates or Team IDs, runs out of the box).
-- To enable native **Edit Widgets** desktop widgets (macOS requires code signing for WidgetKit `.appex` extensions):
-  1. Open `QuotaWatch.xcodeproj` in Xcode (**no `DEVELOPMENT_TEAM` is committed**).
-  2. Set your own **Personal Team** (a free Apple ID works) on both `QuotaWatch` and `QuotaWatchWidget` targets (if the Bundle ID is already taken, append a suffix while keeping the widget extension prefix matching the host ID).
-  3. Press **⌘R** once to build, register the extension, and add the widgets from your desktop. Free Personal Team signatures expire every 7 days.
-  4. The extension only requests `app-sandbox` and `network.client` (no paid App Groups required).
+- **4 Interactive Widgets** (all controls run in-place via `AppIntent` with `openAppWhenRun = false`):
+  - **S3 (`systemSmall` 1×1)**: Tap any day to inspect its reset record; tap `↻` to refresh; configure Codex / Gemini via **Edit Widget**.
+  - **M1 (`systemMedium` 2×1)**: Codex and Gemini side by side; tap either pane to toggle between the next-reset headline and the 2 most recent records.
+  - **M2 (`systemMedium` 2×1)**: Tap the top-left pill to switch Codex / Gemini, tap any day for its record, or tap `↻` to refresh.
+  - **L1 (`systemLarge` 2×2)**: Full month calendar with provider toggle, `<`/`>` month navigation, **Today**, refresh, and per-day 2-row history.
+- **Liquid Glass Note**:
+  - In macOS **Default** widget style, Apple restricts third-party WidgetKit extensions to a frosted card backing (unlike built-in system widgets such as Clock). To switch all native widgets to transparent Liquid Glass, set **System Settings → Appearance → Icon & Widget Style → Clear**.
+  - If you prefer the custom `_variant = 11` glossy Liquid Glass floating window in **Default** mode (with 120Hz expand/collapse transitions and zero 7-day re-signing), right-click the menu bar icon and enable **Show Desktop Window**.
+- **Building & Signing**:
+  - The prebuilt **`v3.0.0` Release zip** ships the **ad-hoc signed floating desktop widget only** (zero personal certificates or Team IDs, runs out of the box).
+  - To enable native **Edit Widgets** desktop widgets:
+    1. Open `QuotaWatch.xcodeproj` in Xcode (**no `DEVELOPMENT_TEAM` is committed**).
+    2. Select your own **Personal Team** (a free Apple ID works) for both `QuotaWatch` and `QuotaWatchWidget` (if the Bundle ID is taken, append a suffix while keeping the extension prefix matching the host ID).
+    3. Press **⌘R** once to register the extension and add widgets from your desktop. Free Personal Team signatures expire every 7 days.
+    4. The extension only requests `app-sandbox` and `network.client` (no paid App Groups required).
 
 ## Privacy & Refresh Behavior
 

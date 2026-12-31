@@ -59,7 +59,7 @@ for span: Span in [.week, .month] {
   expect(!ui.canDrag(x: 111, fromTop: 11), "锁定")
   ui.locked = false
 }
-expect(Set(ScreenState.menu.map { $0.0 }).count == 7, "七个独立设置项")
+expect(Set(ScreenState.menu.map { $0.0 }).count == 8, "八个独立设置项")
 var navUI = ScreenState()
 navUI.span = .month
 navUI.navigate(.main)

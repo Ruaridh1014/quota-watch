@@ -14,6 +14,7 @@ struct Position: Codable {
   var seenGeminiID: String?
   var unreadCodex: Bool?
   var unreadGemini: Bool?
+  var showDesktopWindow: Bool?
   mutating func adoptCompactWidth(on area: CGRect) {
     if let left = x, !locked {
       let old = savedWidth ?? 390
