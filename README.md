@@ -6,6 +6,12 @@
 
 轻量级 macOS Apple Silicon 桌面玻璃小组件（SwiftUI + AppKit + Rust 核心），实时追踪 **OpenAI Codex** 与 **Google Gemini（Antigravity）** 的公开额度重置公告。
 
+<br>
+
+<img src="docs/preview.png" alt="quota-watch 实机效果图" width="100%" />
+
+<sub>基于 macOS 27 原生 <code>NSGlassEffectView</code> 与真实公开公告数据实机截图</sub>
+
 </div>
 
 ---

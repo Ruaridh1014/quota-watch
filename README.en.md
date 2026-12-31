@@ -6,6 +6,12 @@
 
 A lightweight native macOS desktop glass widget (SwiftUI + AppKit + Rust core) for Apple Silicon that tracks public quota reset announcements for **OpenAI Codex** and **Google Gemini (Antigravity)**.
 
+<br>
+
+<img src="docs/preview.png" alt="quota-watch live macOS Liquid Glass preview" width="100%" />
+
+<sub>Captured directly from native macOS 27 <code>NSGlassEffectView</code> rendering real public announcement data</sub>
+
 </div>
 
 ---
