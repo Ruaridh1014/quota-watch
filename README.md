@@ -40,7 +40,7 @@
 
 ## 下载与安装
 
-前往 [**`v3.4.0` Release**](https://github.com/Ruaridh1014/quota-watch/releases/tag/v3.4.0) 下载 **`quota-watch-3.4.0-arm64-macOS.dmg`**（Apple Silicon / `arm64`，macOS 13+；macOS 26+ 支持高透液态玻璃），打开后将 `额度重置日历.app` 拖入 `Applications` 即可安装（页面亦附备用 `.zip`）。
+前往 [**`v3.4.0` Release**](https://github.com/Ruaridh1014/quota-watch/releases/tag/v3.4.0) 下载 **`quota-watch-3.4.0-arm64-macOS.dmg`**（Apple Silicon / `arm64`，macOS 13+；macOS 26+ 支持高透液态玻璃），打开后将 `额度重置日历.app` 拖入 `Applications` 即可安装。
 
 - 安装包使用**临时签名（ad-hoc）**，不含任何个人证书或 Team ID，**无需 7 天续签**。
 - 首次打开若提示“无法验证开发者”，请在 **系统设置 → 隐私与安全性 → 仍要打开** 放行，或执行：

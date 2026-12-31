@@ -39,7 +39,7 @@ A lightweight native macOS desktop glass widget (SwiftUI + AppKit + Rust core) f
 
 ## Download & Install
 
-Download **`quota-watch-3.4.0-arm64-macOS.dmg`** from [**`v3.4.0` Release**](https://github.com/Ruaridh1014/quota-watch/releases/tag/v3.4.0) (Apple Silicon / `arm64`, macOS 13+; Liquid Glass on macOS 26+), open the disk image, and drag `额度重置日历.app` into `Applications` (a backup `.zip` is also attached).
+Download **`quota-watch-3.4.0-arm64-macOS.dmg`** from [**`v3.4.0` Release**](https://github.com/Ruaridh1014/quota-watch/releases/tag/v3.4.0) (Apple Silicon / `arm64`, macOS 13+; Liquid Glass on macOS 26+), open the disk image, and drag `额度重置日历.app` into `Applications`.
 
 - The prebuilt bundle is **ad-hoc signed** with zero personal certificates or Team IDs — **no 7-day re-signing required**.
 - If Gatekeeper blocks first launch, allow it under **System Settings → Privacy & Security → Open Anyway**, or run:
