@@ -1,16 +1,16 @@
 <div align="center">
 
-# quota-watch
+# quota-watch · AI Quota Reset Calendar
 
 [简体中文](README.md) | **English**
 
-A lightweight native macOS desktop glass widget (SwiftUI + AppKit + Rust core) for Apple Silicon that tracks public quota reset announcements for **OpenAI Codex** and **Google Gemini (Antigravity)**.
+A lightweight native macOS desktop glass widget (SwiftUI + AppKit + Rust core) for tracking public quota reset announcements from **OpenAI Codex** and **Google Gemini (Antigravity)**.
 
 <br>
 
 <img src="docs/preview.png" alt="quota-watch live macOS Liquid Glass preview" width="100%" />
 
-<sub>Captured directly from native macOS 27 <code>NSGlassEffectView</code> rendering real public announcement data</sub>
+<sub>Captured on macOS 27 using native <code>NSGlassEffectView</code> and live public announcement feeds</sub>
 
 </div>
 
@@ -21,60 +21,33 @@ A lightweight native macOS desktop glass widget (SwiftUI + AppKit + Rust core) f
 - **Dual-Provider Switcher**: Top-left `[ Codex | Gemini ]` pill switcher. When the *inactive* provider gets a new announcement, its icon glows and pulses until you switch over; the active provider stays calm.
 - **Week & Month Views**: `273 × 210 pt` compact week view and `273 × 322 pt` expanded month view with a smooth 120Hz top-pinned animation.
 - **Thoughtful Calendar Behavior**:
-  - **Today anchored at slot 2**: Weekday headers rotate automatically so *Today* always sits in the second column from the left (e.g., on Thursday Dec 31: `Wed Thu Fri Sat Sun Mon Tue` → `30 [31] 1 2 3 4 5`) across both the floating app and all calendar widgets.
+  - **Today anchored at slot 2**: Weekday headers rotate automatically so *Today* always sits in the second column from the left (e.g., on Thursday Dec 31: `Wed Thu Fri Sat Sun Mon Tue` → `30 [31] 1 2 3 4 5`), keeping yesterday, today, and the next 5 days in view.
   - Clicking an adjacent-month gray day in month view highlights it in place without unexpectedly jumping months.
   - Clicking either the **Today** (`今天`) button or today's date cell returns straight to today's home view (next reset headline).
   - Click **Records** (`记录`) in the top-right to inspect today's records, or click **`−`** to immediately hide the floating window back to the menu bar.
 - **Liquid Glass Aesthetics**: Uses `NSGlassEffectView` on macOS 26+ (guarded `_variant = 11` glossy bubble lens with a `22%` black tint on macOS 27, falling back cleanly to public `.clear` when unsupported), layered above an `18%` black contrast underlay (`36%` with **Darker Backdrop** enabled). SwiftUI content renders cleanly above the glass layer without refraction distortion.
 - **Color Legend**:
   - **Codex**: glacial blue 6-petal mark = automatic reset, champagne gold 6-petal mark = banked reset card.
-  - **Gemini**: soft iris 4-point star = bonus reset, outlined star = optional limit/cache update (toggleable in settings).
-- **Menu Bar & Floating Window**: Launches as a lightweight menu bar icon by default (so it won't clutter your desktop alongside native widgets). Left-click the icon to peek the full calendar for 12 seconds (click again to hide); right-click to open settings (**Show Desktop Window**, Gemini limit toggle, darker backdrop, lock position, launch at login, reset position, manual refresh, quit).
+  - **Gemini**: soft purple 4-point star = official bonus reset, hollow star = optional quota limit update (toggleable in the menu).
+- **Menu Bar & Floating Window**: Launches in the menu bar only by default. Left-click the menu bar calendar icon to peek at the widget for 12 seconds (click again to hide immediately), or right-click to open settings (**Show Desktop Window**, show Gemini limit updates, Darker Backdrop, Lock Position, Launch at Login, Move to Top-Right, Refresh Now, Quit).
+
+## Download & Install
+
+Download `quota-watch-3.1.0-arm64-macOS.zip` from [**`v3.1.0` Release**](https://github.com/Ruaridh1014/quota-watch/releases/tag/v3.1.0) (Apple Silicon / `arm64`, macOS 13+; Liquid Glass on macOS 26+) and move `AI 额度重置日历.app` into `/Applications/`.
+
+- The prebuilt bundle is **ad-hoc signed** with zero personal certificates or Team IDs — **no 7-day re-signing required**.
+- If Gatekeeper blocks first launch, allow it under **System Settings → Privacy & Security → Open Anyway**, or run:
+  ```bash
+  xattr -dr com.apple.quarantine "/Applications/AI 额度重置日历.app"
+  ```
+- Starts in the menu bar by default; right-click the menu bar icon and enable **Show Desktop Window** to keep it on your desktop.
 
 ## Architecture
 
-- `Core/calendar.rs`, `Core/lib.rs`, `Core/Calendar.h` — Dependency-free Rust static library handling UTC+8 civil calendar math, month grids, public HTML payload extraction (`initial-summary` & `gr-data`), normalization, deduplication, sorting, wakeup scheduling, and C ABI bridging.
-- `Sources/BrandMarks.swift` — Vector Codex / Gemini marks and unread-pulsing 2-logo header switcher.
-- `Sources/Clock.swift`, `Sources/Notices.swift`, `Sources/Storage.swift` — Calendar state machine, dual-provider models, and independent local JSON caches (`state.json`, `gemini.json`, `position.json`).
-- `Sources/Widget.swift`, `Sources/Renderer.swift`, `Sources/Panels.swift`, `Sources/Canvas.swift`, `Sources/Controller.swift` — AppKit borderless desktop panel, Liquid Glass container, SwiftUI views, miniature calendar leaf renderer, and refresh/login-item controller.
-- `WidgetExtension/`, `QuotaWatch.xcodeproj` — Optional native macOS 14+ WidgetKit extension with **4 interactive desktop widgets**: `S3` (`systemSmall` 1×1 week strip), `M1` (`systemMedium` 2×1 dual side-by-side), `M2` (`systemMedium` 2×1 interactive switchable week calendar), and `L1` (`systemLarge` 2×2 full month calendar).
-
-## Native Desktop Widgets (WidgetKit · macOS 14+)
-
-<div align="center">
-<img src="docs/widgets-preview.png" alt="quota-watch 4 native WidgetKit widgets preview" width="100%" />
-<sub>S3 Small Week (on-widget pill + unread dot) · M1 Dual Medium (headline / recent) · M2 Switchable Week Medium · L1 Full Month Large (2×2)</sub>
-</div>
-
-<br>
-
-### Announcement Scenarios (Banked Reset Card / Future Auto Reset)
-
-<div align="center">
-<img src="docs/scenarios-preview.png" alt="quota-watch banked reset card and 10-day auto reset scenarios" width="100%" />
-<sub>Top: tomorrow's Codex banked reset card (champagne gold theme & mini leaf) · Bottom: 10-day future auto reset (compact slots show <code>1/10 08:00 前</code> with zero truncation)</sub>
-</div>
-
-<br>
-
-- **4 Interactive Widgets** (all controls run in-place via `AppIntent` with `openAppWhenRun = false`; S3 / M2 / L1 all include an on-widget **`[ Codex | Gemini ]`** switcher pill with static unread highlight & dot when the inactive side updates, since WidgetKit forbids infinite flashing animations):
-  - **S3 (`systemSmall` 1×1)**: Tap the top-left pill to switch Codex / Gemini, tap any day to inspect its record, or tap `↻` to refresh.
-  - **M1 (`systemMedium` 2×1)**: Codex and Gemini side by side; tap either pane to toggle between headline and the 2 most recent records; shows a secondary banked-card line when both announcements exist.
-  - **M2 (`systemMedium` 2×1)**: Tap the top-left pill to switch Codex / Gemini, tap any day for its record, or tap `↻` to refresh.
-  - **L1 (`systemLarge` 2×2)**: Full month calendar with provider toggle, `<`/`>` month navigation, **Today**, refresh, and per-day 2-row history.
-- **Liquid Glass Note**:
-  - In macOS **Default** widget style, Apple restricts third-party WidgetKit extensions to a frosted card backing (unlike built-in system widgets such as Clock). To switch all native widgets to transparent Liquid Glass, set **System Settings → Appearance → Icon & Widget Style → Clear**.
-  - If you prefer the custom `_variant = 11` glossy Liquid Glass floating window in **Default** mode (with 120Hz expand/collapse transitions and zero 7-day re-signing), right-click the menu bar icon and enable **Show Desktop Window**.
-- **Building & Signing**:
-  - **Ad-hoc signed build (floating window only, no native WidgetKit widgets)**: Download `quota-watch-3.1.0-arm64-macOS.zip` from [**`v3.1.0` Release**](https://github.com/Ruaridh1014/quota-watch/releases/tag/v3.1.0), unzip it into `/Applications/` (zero personal certificates or Team IDs, no 7-day re-signing; starts in the menu bar — right-click the icon → **Show Desktop Window**). If Gatekeeper blocks first launch, allow it under **System Settings → Privacy & Security → Open Anyway**, or run:
-    ```bash
-    xattr -dr com.apple.quarantine "/Applications/AI 额度重置日历.app"
-    ```
-  - To enable native **Edit Widgets** desktop widgets:
-    1. Open `QuotaWatch.xcodeproj` in Xcode (**no `DEVELOPMENT_TEAM` is committed**).
-    2. Select your own **Personal Team** (a free Apple ID works) for both `QuotaWatch` and `QuotaWatchWidget` (if the Bundle ID is taken, append a suffix while keeping the extension prefix matching the host ID).
-    3. Press **⌘R** once to register the extension and add widgets from your desktop. Free Personal Team signatures expire every 7 days.
-    4. The extension only requests `app-sandbox` and `network.client` (no paid App Groups required).
+- `Core/calendar.rs`, `Core/lib.rs`, `Core/Calendar.h` — Zero-dependency Rust static library handling UTC+8 calendar math, full month grids, bounded public HTML extraction (`initial-summary` and `gr-data`), deduplication/sorting, wakeup scheduling, and the C ABI.
+- `Sources/BrandMarks.swift` — Vector Codex / Gemini logos and the animated dual-provider pill switcher.
+- `Sources/Clock.swift`, `Sources/Notices.swift`, `Sources/Storage.swift` — Calendar state machine, dual-provider models, and local JSON caching (`state.json`, `gemini.json`, `position.json`).
+- `Sources/Widget.swift`, `Sources/Renderer.swift`, `Sources/Panels.swift`, `Sources/Canvas.swift`, `Sources/Controller.swift` — Borderless AppKit panel, glass backdrop container, SwiftUI views, mini calendar leaf drawing, and refresh / login-item controller.
 
 ## Privacy & Refresh Behavior
 
