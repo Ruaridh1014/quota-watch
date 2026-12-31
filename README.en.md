@@ -66,7 +66,7 @@ A lightweight native macOS desktop glass widget (SwiftUI + AppKit + Rust core) f
   - In macOS **Default** widget style, Apple restricts third-party WidgetKit extensions to a frosted card backing (unlike built-in system widgets such as Clock). To switch all native widgets to transparent Liquid Glass, set **System Settings → Appearance → Icon & Widget Style → Clear**.
   - If you prefer the custom `_variant = 11` glossy Liquid Glass floating window in **Default** mode (with 120Hz expand/collapse transitions and zero 7-day re-signing), right-click the menu bar icon and enable **Show Desktop Window**.
 - **Building & Signing**:
-  - The prebuilt **`v3.0.0` Release zip** ships the **ad-hoc signed floating desktop widget only** (zero personal certificates or Team IDs, runs out of the box).
+  - The prebuilt **`v3.1.0` Release zip** ships the **ad-hoc signed floating desktop widget only** (zero personal certificates or Team IDs, runs out of the box).
   - To enable native **Edit Widgets** desktop widgets:
     1. Open `QuotaWatch.xcodeproj` in Xcode (**no `DEVELOPMENT_TEAM` is committed**).
     2. Select your own **Personal Team** (a free Apple ID works) for both `QuotaWatch` and `QuotaWatchWidget` (if the Bundle ID is taken, append a suffix while keeping the extension prefix matching the host ID).
