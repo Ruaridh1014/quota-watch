@@ -2,7 +2,7 @@ import AppKit
 import ServiceManagement
 
 @MainActor
-final class CalendarController: NSObject, NSApplicationDelegate {
+final class CalendarController: NSObject, NSApplicationDelegate, NSMenuDelegate {
   let store = Storage()
   var position = Position()
   var cache = Cache()
@@ -53,7 +53,7 @@ final class CalendarController: NSObject, NSApplicationDelegate {
       contentRect: box(0, 0, CGFloat(Span.width), CGFloat(Span.week.height)),
       styleMask: [.borderless, .nonactivatingPanel],
       backing: .buffered, defer: false)
-    panel.title = "AI 额度重置日历"
+    panel.title = "额度重置日历"
     panel.isOpaque = false
     panel.backgroundColor = .clear
     panel.hasShadow = false
@@ -74,11 +74,9 @@ final class CalendarController: NSObject, NSApplicationDelegate {
     place()
     menuItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     if let button = menuItem.button {
-      let icon = NSImage(systemSymbolName: "calendar", accessibilityDescription: "AI 额度重置日历")
-      icon?.isTemplate = true
-      button.image = icon
-      button.toolTip = "AI 额度重置日历"
-      button.setAccessibilityLabel("AI 额度重置日历")
+      button.image = Self.makeMenuBarIcon()
+      button.toolTip = "额度重置日历"
+      button.setAccessibilityLabel("额度重置日历")
       button.target = self
       button.action = #selector(menuPressed(_:))
       button.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -124,6 +122,56 @@ final class CalendarController: NSObject, NSApplicationDelegate {
     toastTimer?.invalidate()
     if let menuItem { NSStatusBar.system.removeStatusItem(menuItem) }
   }
+  private static func makeMenuBarIcon() -> NSImage {
+    let img = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
+      guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
+      ctx.setAllowsAntialiasing(true)
+      ctx.setShouldAntialias(true)
+
+      let center = CGPoint(x: rect.midX, y: rect.midY - 0.55)
+      let r: CGFloat = 5.4
+      let lw: CGFloat = 1.65
+      let arrowDeg: CGFloat = 86
+      let endDeg: CGFloat = 10
+      let aRad = arrowDeg * .pi / 180
+      let eRad = endDeg * .pi / 180
+
+      ctx.saveGState()
+      ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+      ctx.setStrokeColor(NSColor.black.cgColor)
+      ctx.setLineWidth(lw)
+      ctx.setLineCap(.round)
+      ctx.setLineJoin(.round)
+
+      ctx.addArc(center: center, radius: r, startAngle: aRad, endAngle: eRad, clockwise: false)
+      ctx.strokePath()
+
+      let tip = CGPoint(x: center.x + r * cos(aRad), y: center.y + r * sin(aRad))
+      let tx = sin(aRad), ty = -cos(aRad)
+      let nx = cos(aRad), ny = sin(aRad)
+      let armLen = lw * 1.85
+      let back: CGFloat = -0.82
+      let wing: CGFloat = 0.72
+      let p1 = CGPoint(x: tip.x + (tx * back + nx * wing) * armLen, y: tip.y + (ty * back + ny * wing) * armLen)
+      let p2 = CGPoint(x: tip.x + (tx * back - nx * wing) * armLen, y: tip.y + (ty * back - ny * wing) * armLen)
+      ctx.move(to: p1)
+      ctx.addLine(to: tip)
+      ctx.addLine(to: p2)
+      ctx.strokePath()
+      ctx.endTransparencyLayer()
+      ctx.restoreGState()
+
+      let dotRad: CGFloat = 47 * .pi / 180
+      let dotR: CGFloat = 1.1
+      let dc = CGPoint(x: center.x + r * cos(dotRad), y: center.y + r * sin(dotRad))
+      ctx.setFillColor(NSColor.black.cgColor)
+      ctx.fillEllipse(in: CGRect(x: dc.x - dotR, y: dc.y - dotR, width: dotR * 2, height: dotR * 2))
+      return true
+    }
+    img.isTemplate = true
+    img.accessibilityDescription = "额度重置日历"
+    return img
+  }
   private func statusItemScreenX() -> CGFloat? {
     guard let button = menuItem?.button, let window = button.window else { return nil }
     let rect = window.convertToScreen(button.convert(button.bounds, to: nil))
@@ -131,9 +179,9 @@ final class CalendarController: NSObject, NSApplicationDelegate {
   }
   @objc private func menuPressed(_ sender: Any?) {
     let event = NSApp.currentEvent
-    let settings = event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true
+    let isContext = event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true
     let showing = panel.isVisible && !widget.isHiding
-    if !settings {
+    if !isContext {
       if showing {
         ui.showDesktopWindow = false
         position.showDesktopWindow = false
@@ -147,17 +195,44 @@ final class CalendarController: NSObject, NSApplicationDelegate {
       }
       return
     }
-    if showing && ui.page == .settings {
-      ui.showDesktopWindow = false
-      position.showDesktopWindow = false
-      savePosition()
-      widget.dismissPanel(panel, anchorScreenX: statusItemScreenX())
-      return
-    }
+    let menu = NSMenu()
+    menu.autoenablesItems = false
+    menu.delegate = self
+
+    let settingsItem = NSMenuItem(title: "设置", action: #selector(openSettingsFromMenu), keyEquivalent: "")
+    settingsItem.target = self
+    menu.addItem(settingsItem)
+
+    let showItem = NSMenuItem(title: "显示日历", action: #selector(showCalendarFromMenu), keyEquivalent: "")
+    showItem.target = self
+    menu.addItem(showItem)
+
+    menu.addItem(.separator())
+
+    let quitItem = NSMenuItem(title: "退出", action: #selector(quitFromMenu), keyEquivalent: "")
+    quitItem.target = self
+    menu.addItem(quitItem)
+
+    menuItem.menu = menu
+    menuItem.button?.performClick(nil)
+  }
+  func menuDidClose(_ menu: NSMenu) {
+    menuItem.menu = nil
+  }
+  @objc private func openSettingsFromMenu() {
     ui.showDesktopWindow = true
     position.showDesktopWindow = true
     savePosition()
     reveal(.settings, level: .floating)
+  }
+  @objc private func showCalendarFromMenu() {
+    ui.showDesktopWindow = true
+    position.showDesktopWindow = true
+    savePosition()
+    reveal(.main, level: .floating)
+  }
+  @objc private func quitFromMenu() {
+    NSApp.terminate(nil)
   }
   private func reveal(_ page: Page, level: NSWindow.Level = .floating) {
     navigate(page)

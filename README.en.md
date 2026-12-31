@@ -1,6 +1,6 @@
 <div align="center">
 
-# quota-watch · AI Quota Reset Calendar
+# quota-watch · Quota Reset Calendar
 
 [简体中文](README.md) | **English**
 
@@ -10,7 +10,7 @@ A lightweight native macOS desktop glass widget (SwiftUI + AppKit + Rust core) f
 
 <img src="docs/preview.png" alt="quota-watch live macOS Liquid Glass preview" width="100%" />
 
-<sub>Captured on macOS 27 using native <code>NSGlassEffectView</code> and live public announcement feeds</sub>
+<sub>Rendered from real SwiftUI views, live public announcement feeds, and the new Liquid Glass icon</sub>
 
 </div>
 
@@ -35,16 +35,16 @@ A lightweight native macOS desktop glass widget (SwiftUI + AppKit + Rust core) f
   - Unified `24pt` frosted pill/circle header controls (`记录`, `…`, `−`, `<`, `×`).
   - Uses `NSGlassEffectView` on macOS 26+ (guarded `_variant = 11` bubble lens on macOS 27 with its top/bottom specular rim softened to a satin sheen, falling back cleanly to `.clear`).
   - **Inset Grouped Settings Page**: Translucent rounded grouped cards inspired by macOS System Settings, muted tonal icon badges, status pill (`下次 HH:MM`), and 6 clean items.
-- **Manual Menu Bar Toggle (No Auto-Hide)**: Left-click the menu bar calendar icon to smoothly show or hide the widget — stays open until you click again or press **`−`**, minimizing cleanly toward the menu bar icon (honoring Reduce Motion). Right-click the menu bar icon to open Settings.
+- **Refined Menu Bar, Context Menu & Liquid Glass Icon**: Features the minimalist smoked-glass "Reset Ring" app icon and a matching monochrome template menu bar icon. Left-click toggles the widget smoothly with no auto-hide (click **`−`** in the header to minimize back toward the menu bar); right-click opens a clean native menu with **`设置`** (Settings), **`显示日历`** (Show Calendar), a separator line, and **`退出`** (Quit).
 
 ## Download & Install
 
-Download `quota-watch-3.3.0-arm64-macOS.zip` from [**`v3.3.0` Release**](https://github.com/Ruaridh1014/quota-watch/releases/tag/v3.3.0) (Apple Silicon / `arm64`, macOS 13+; Liquid Glass on macOS 26+) and move `AI 额度重置日历.app` into `/Applications/`.
+Download `quota-watch-3.4.0-arm64-macOS.zip` from [**`v3.4.0` Release**](https://github.com/Ruaridh1014/quota-watch/releases/tag/v3.4.0) (Apple Silicon / `arm64`, macOS 13+; Liquid Glass on macOS 26+) and move `额度重置日历.app` into `/Applications/`.
 
 - The prebuilt bundle is **ad-hoc signed** with zero personal certificates or Team IDs — **no 7-day re-signing required**.
 - If Gatekeeper blocks first launch, allow it under **System Settings → Privacy & Security → Open Anyway**, or run:
   ```bash
-  xattr -dr com.apple.quarantine "/Applications/AI 额度重置日历.app"
+  xattr -dr com.apple.quarantine "/Applications/额度重置日历.app"
   ```
 - Click the menu bar calendar icon to toggle the widget, or click **`−`** in the widget header to minimize it back to the menu bar.
 
@@ -71,7 +71,7 @@ Requires Apple Silicon macOS with **Rust**, **Cargo**, **Swift 6**, and **macOS 
 
 ```bash
 ./test.command    # Run Rust unit tests (7), Swift integration tests (454 assertions), and generate 14 preview PNGs
-./build.command   # Build and ad-hoc sign build/AI 额度重置日历.app
+./build.command   # Build and ad-hoc sign build/额度重置日历.app
 ```
 
 > Note: The open-source build uses Bundle ID `io.github.ruaridh1014.quota-watch`.

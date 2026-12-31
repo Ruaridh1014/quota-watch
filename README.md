@@ -1,6 +1,6 @@
 <div align="center">
 
-# quota-watch · AI 额度重置日历
+# quota-watch · 额度重置日历
 
 **简体中文** | [English](README.en.md)
 
@@ -10,7 +10,7 @@
 
 <img src="docs/preview.png" alt="quota-watch 实机效果图" width="100%" />
 
-<sub>基于 macOS 27 原生 <code>NSGlassEffectView</code> 与真实公开公告数据实机截图</sub>
+<sub>基于真实 SwiftUI 视图、公开公告数据与新液态玻璃图标渲染</sub>
 
 </div>
 
@@ -36,16 +36,16 @@
   - 顶部按钮（`记录`、`…`、`−`、`<`、`×`）统一为 `24pt` 高毛玻璃圆/胶囊样式；
   - 启用 macOS 26+ `NSGlassEffectView`（macOS 27 下采用受保护的 `_variant = 11` 泡泡玻璃并柔化上下高光反射层，不支持的系统自动回退公开 `.clear`）；
   - **内嵌分组玻璃设置页**：采用类似 macOS 系统设置的圆角分组卡片、同色系微徽章图标与状态胶囊（共 6 项精简设置）。
-- **菜单栏与手动显隐**：不设自动消失定时器，完全由你控制——左键单击菜单栏图标平滑弹出 / 收起悬浮窗（点右上角 **`−`** 也会按苹果风格缩小收起至菜单栏），右键菜单栏图标直达设置页。
+- **菜单栏、右键菜单与全新图标**：采用「纯净重置环」烟熏液态玻璃应用图标与同款矢量模板菜单栏图标；不设自动消失定时器，左键单击菜单栏图标平滑弹出 / 收起悬浮窗（点右上角 **`−`** 也会按苹果风格缩小收起至菜单栏），右键菜单栏图标显示精简菜单：**`设置`** / **`显示日历`** / 分隔线 / **`退出`**。
 
 ## 下载与安装
 
-前往 [**`v3.3.0` Release**](https://github.com/Ruaridh1014/quota-watch/releases/tag/v3.3.0) 下载 `quota-watch-3.3.0-arm64-macOS.zip`（Apple Silicon / `arm64`，macOS 13+；macOS 26+ 支持高透液态玻璃），解压后拖入 `/Applications/`。
+前往 [**`v3.4.0` Release**](https://github.com/Ruaridh1014/quota-watch/releases/tag/v3.4.0) 下载 `quota-watch-3.4.0-arm64-macOS.zip`（Apple Silicon / `arm64`，macOS 13+；macOS 26+ 支持高透液态玻璃），解压后拖入 `/Applications/`。
 
 - 安装包使用**临时签名（ad-hoc）**，不含任何个人证书或 Team ID，**无需 7 天续签**。
 - 首次打开若提示“无法验证开发者”，请在 **系统设置 → 隐私与安全性 → 仍要打开** 放行，或执行：
   ```bash
-  xattr -dr com.apple.quarantine "/Applications/AI 额度重置日历.app"
+  xattr -dr com.apple.quarantine "/Applications/额度重置日历.app"
   ```
 - 启动后可点顶部菜单栏日历图标弹出 / 收起悬浮窗，点窗口右上角 **`−`** 最小化隐藏回菜单栏。
 
@@ -72,7 +72,7 @@
 
 ```bash
 ./test.command    # 运行 Rust 单元测试（7 项）、Swift 集成测试（454 项断言）并生成 14 张排版样图
-./build.command   # 构建并临时签名 build/AI 额度重置日历.app
+./build.command   # 构建并临时签名 build/额度重置日历.app
 ```
 
 > 说明：开源版默认 Bundle ID 为 `io.github.ruaridh1014.quota-watch`。

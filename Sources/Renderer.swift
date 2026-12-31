@@ -301,14 +301,14 @@ struct CalendarRoot: View {
   }
   var headerTitle: String {
     if case .history(let d) = ui.page { return "\(d.short)记录" }
-    return "AI 额度重置日历"
+    return "额度重置日历"
   }
   var pageTitle: String {
     switch ui.page {
     case .history(let d): return "\(d.short)记录"
     case .settings: return "日历设置"
     case .exit: return "退出日历"
-    default: return "AI 额度重置日历"
+    default: return "额度重置日历"
     }
   }
   func icon(
