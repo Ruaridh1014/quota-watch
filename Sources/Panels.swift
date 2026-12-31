@@ -79,28 +79,19 @@ extension CalendarRoot {
     }.frame(maxHeight: .infinity)
   }
   private func geminiSummaries(day: Day) -> some View {
-    let entry = gemini.days[day]
-    let limit = ui.showGeminiLimits ? entry?.limit : nil
-    let rows: [(Bool, GeminiNotice?)] = [(false, entry?.reset), (true, limit)]
-    return VStack(spacing: 0) {
-      ForEach(0..<rows.count, id: \.self) { idx in
-        let isLimit = rows[idx].0
-        let value = rows[idx].1?.historyValue(now: gemini.now) ?? "—"
-        if idx == 1 { rule }
-        HStack(spacing: 7) {
-          Marker(provider: .gemini, secondary: isLimit, size: 6.2).frame(width: 10)
-          Text(isLimit ? "额度调整" : "福利重置")
-            .font(.system(size: 12, weight: .medium))
-            .foregroundStyle(Accent.subtle(appearance))
-            .fixedSize(horizontal: true, vertical: false)
-          Spacer(minLength: 4)
-          timing(value, size: 12.5)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(Text((isLimit ? "额度调整 " : "福利重置 ") + value))
-        .frame(height: 36)
-      }
-    }.frame(maxHeight: .infinity)
+    let value = gemini.days[day]?.reset?.historyValue(now: gemini.now) ?? "—"
+    return HStack(spacing: 8) {
+      Marker(provider: .gemini, secondary: false, size: 7.0).frame(width: 12)
+      Text("福利重置")
+        .font(.system(size: 12.5, weight: .medium))
+        .foregroundStyle(Accent.subtle(appearance))
+        .fixedSize(horizontal: true, vertical: false)
+      Spacer(minLength: 4)
+      timing(value, size: 14)
+    }
+    .accessibilityElement(children: .combine)
+    .accessibilityLabel(Text("福利重置 " + value))
+    .frame(maxHeight: .infinity)
   }
   func timing(_ value: String, size: CGFloat, large: Bool = false) -> some View {
     let multi = value.contains(" 至 ")
@@ -140,89 +131,217 @@ extension CalendarRoot {
     }.frame(maxHeight: .infinity)
   }
 
-  var settings: some View {
-    VStack(spacing: 0) {
-      let rows = ScreenState.menu
-      ForEach(rows.indices, id: \.self) { index in
-        let action = rows[index].0
-        let label = rows[index].1
-        let toggle = (action == .lock || action == .startup || action == .contrast || action == .geminiLimits || action == .desktopWindow)
-        HStack(spacing: 0) {
-          Button {
-            model.send(action)
-          } label: {
-            HStack(spacing: 8) {
-              Group {
-                if action == .geminiLimits {
-                  BrandMark(provider: .gemini, color: Accent.gemini, size: 12.5, outlined: true)
-                } else {
-                  Image(systemName: settingsIcon(action))
-                    .font(.system(size: 12.5, weight: .medium))
-                }
-              }
-              .frame(width: 18).accessibilityHidden(true)
-              Text(label).font(.system(size: compact ? 12 : 13, weight: .regular))
-              Spacer(minLength: 4)
-              if action == .refresh {
-                Text(refreshStatus)
-                  .font(.system(size: 11.5, weight: .medium))
-                  .monospacedDigit()
-                  .foregroundStyle(Accent.subtle(appearance))
-                  .minimumScaleFactor(0.8)
-              } else if !toggle {
-                Image(systemName: "chevron.right")
-                  .font(.system(size: 10, weight: .semibold))
-                  .foregroundStyle(Accent.subtle(appearance))
-                  .accessibilityHidden(true)
-              }
-            }
-            .padding(.leading, 4).padding(.trailing, 4)
-            .frame(height: compact ? 18 : 27)
-            .foregroundStyle(action == .go(.exit) ? warning : textColor)
-            .controlFace(radius: 8)
-          }
-          .accessibilityLabel(Text(action == .refresh ? label + "，" + refreshStatus : label))
-          .accessibilityHidden(toggle)
-          if toggle {
-            let current: Bool = {
-              switch action {
-              case .desktopWindow: return ui.showDesktopWindow
-              case .lock: return ui.locked
-              case .contrast: return ui.deeper
-              case .geminiLimits: return ui.showGeminiLimits
-              default: return ui.startup
-              }
-            }()
-            Toggle(label, isOn: Binding(get: { current }, set: { _ in model.send(action) }))
-              .labelsHidden().controlSize(compact ? .mini : .small)
-              .shadow(color: .clear, radius: 0)
-              .accessibilityLabel(Text(label))
-              .padding(.leading, 4)
-          }
-        }.frame(width: 245, height: compact ? 18 : 27)
+  private var cardFill: Color {
+    appearance == .dark ? Color.white.opacity(0.075) : Color.black.opacity(0.045)
+  }
+  private var cardStroke: Color {
+    (appearance == .dark ? Color.white : Color.primary).opacity(appearance == .dark ? 0.14 : 0.10)
+  }
+  private var rowDivider: some View {
+    (appearance == .dark ? Color.white : Color.primary)
+      .opacity(appearance == .dark ? 0.11 : 0.08)
+      .frame(height: 0.5)
+      .padding(.leading, compact ? 33 : 42)
+      .shadow(color: .clear, radius: 0)
+      .accessibilityHidden(true)
+  }
+  @ViewBuilder private func settingsCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+    let radius: CGFloat = compact ? 11 : 14
+    let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+    VStack(spacing: 0) { content() }
+      .frame(width: 245)
+      .background(shape.fill(cardFill))
+      .clipShape(shape)
+      .overlay(shape.strokeBorder(cardStroke, lineWidth: 0.6).allowsHitTesting(false))
+      .shadow(color: .clear, radius: 0)
+  }
+  private func settingsBadge(_ action: Action) -> some View {
+    let dark = appearance == .dark
+    let (bg, fg): (Color, Color) = {
+      switch action {
+      case .contrast:
+        return (
+          (dark ? Accent.pearl : Accent.blue).opacity(dark ? 0.14 : 0.11),
+          dark ? Accent.pearl : Accent.blue
+        )
+      case .lock:
+        if ui.locked {
+          return (
+            (dark ? Accent.sun : Accent.gold).opacity(0.18),
+            dark ? Accent.sun : Accent.gold
+          )
+        }
+        return (
+          (dark ? Accent.pearl : Accent.blue).opacity(dark ? 0.14 : 0.11),
+          dark ? Accent.pearl : Accent.blue
+        )
+      case .startup, .refresh:
+        return (
+          (dark ? Accent.sky : Accent.blue).opacity(dark ? 0.22 : 0.12),
+          dark ? Color(red: 0.76, green: 0.91, blue: 1.0) : Accent.blue
+        )
+      case .restore:
+        return (
+          (dark ? Accent.pearl : Accent.blue).opacity(dark ? 0.14 : 0.11),
+          dark ? Accent.pearl : Accent.blue
+        )
+      default:
+        return (
+          (dark ? Accent.coral : Accent.destructive).opacity(0.18),
+          dark ? Color(red: 1.0, green: 0.74, blue: 0.70) : Accent.destructive
+        )
       }
-      Spacer(minLength: 2)
-      rule.frame(width: 245)
-      HStack(spacing: 6) {
-        Marker(provider: .codex, secondary: false, size: 7.5)
-        Text("自动")
-        Marker(provider: .codex, secondary: true, size: 7.5).padding(.leading, 3)
-        Text("重置卡")
-        Marker(provider: .gemini, secondary: false, size: 7.5).padding(.leading, 3)
-        Text("Gemini")
-        Spacer()
-        Text("15分钟").font(.system(size: 11, weight: .medium)).monospacedDigit()
-      }.frame(width: 245, height: compact ? 22 : 32)
-        .font(.system(size: 11, weight: .medium))
-        .foregroundStyle(Accent.subtle(appearance))
-      if !compact {
+    }()
+    let box: CGFloat = compact ? 16 : 22
+    let r: CGFloat = compact ? 4.5 : 6.5
+    return ZStack {
+      RoundedRectangle(cornerRadius: r, style: .continuous)
+        .fill(bg)
+        .overlay(
+          RoundedRectangle(cornerRadius: r, style: .continuous)
+            .strokeBorder(fg.opacity(dark ? 0.20 : 0.16), lineWidth: 0.5)
+        )
+      Image(systemName: settingsIcon(action))
+        .font(.system(size: compact ? 9.2 : 11.5, weight: .semibold))
+        .foregroundStyle(fg)
+    }
+    .frame(width: box, height: box)
+    .shadow(color: .clear, radius: 0)
+    .accessibilityHidden(true)
+  }
+  private func settingsRow(_ action: Action, _ label: String) -> some View {
+    let toggle = (action == .lock || action == .startup || action == .contrast)
+    let isExit = action == .go(.exit)
+    let rowH: CGFloat = compact ? 21.5 : 31.5
+    return Button {
+      model.send(action)
+    } label: {
+      HStack(spacing: compact ? 7 : 10) {
+        settingsBadge(action)
+        Text(label)
+          .font(.system(size: compact ? 11.5 : 12.8, weight: isExit ? .medium : .regular))
+          .foregroundStyle(isExit ? warning : textColor)
+        Spacer(minLength: 4)
+        if toggle {
+          let current: Bool = {
+            switch action {
+            case .lock: return ui.locked
+            case .contrast: return ui.deeper
+            default: return ui.startup
+            }
+          }()
+          Toggle(label, isOn: Binding(get: { current }, set: { _ in model.send(action) }))
+            .labelsHidden()
+            .controlSize(compact ? .mini : .small)
+            .shadow(color: .clear, radius: 0)
+            .accessibilityLabel(Text(label))
+        } else if action == .refresh {
+          Text(refreshStatus)
+            .font(.system(size: compact ? 10 : 11, weight: .medium))
+            .monospacedDigit()
+            .foregroundStyle(Accent.subtle(appearance))
+            .minimumScaleFactor(0.8)
+            .padding(.horizontal, compact ? 5 : 7)
+            .padding(.vertical, compact ? 1 : 2.5)
+            .background(
+              Capsule().fill(
+                (appearance == .dark ? Color.white : Color.primary)
+                  .opacity(appearance == .dark ? 0.08 : 0.06))
+            )
+            .shadow(color: .clear, radius: 0)
+        } else {
+          Image(systemName: "chevron.right")
+            .font(.system(size: compact ? 9 : 10, weight: .semibold))
+            .foregroundStyle((isExit ? warning : Accent.subtle(appearance)).opacity(0.75))
+            .accessibilityHidden(true)
+        }
+      }
+      .padding(.horizontal, compact ? 10 : 10)
+      .frame(width: 245, height: rowH)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(SettingsRowButtonStyle(dark: appearance == .dark))
+    .accessibilityLabel(Text(action == .refresh ? label + "，" + refreshStatus : label))
+  }
+  var settings: some View {
+    let toggleGroup: [(Action, String)] = [
+      (.contrast, "加深背景"), (.lock, "锁定位置"), (.startup, "登录时自动启动"),
+    ]
+    let actionGroup: [(Action, String)] = [
+      (.restore, "移回主屏右上角"), (.refresh, "立即刷新"),
+    ]
+    let exitRow: (Action, String) = (.go(.exit), "退出日历")
+    return VStack(spacing: 0) {
+      if compact {
+        settingsCard {
+          ForEach(toggleGroup.indices, id: \.self) { i in
+            if i > 0 { rowDivider }
+            settingsRow(toggleGroup[i].0, toggleGroup[i].1)
+          }
+        }
+        Spacer().frame(height: 6)
+        settingsCard {
+          ForEach(actionGroup.indices, id: \.self) { i in
+            if i > 0 { rowDivider }
+            settingsRow(actionGroup[i].0, actionGroup[i].1)
+          }
+          rowDivider
+          settingsRow(exitRow.0, exitRow.1)
+        }
+        Spacer(minLength: 3)
+        settingsLegend
+          .frame(width: 245, height: 18)
+          .padding(.bottom, 5)
+      } else {
+        Spacer().frame(height: 2)
+        settingsCard {
+          ForEach(toggleGroup.indices, id: \.self) { i in
+            if i > 0 { rowDivider }
+            settingsRow(toggleGroup[i].0, toggleGroup[i].1)
+          }
+        }
+        Spacer().frame(height: 9)
+        settingsCard {
+          ForEach(actionGroup.indices, id: \.self) { i in
+            if i > 0 { rowDivider }
+            settingsRow(actionGroup[i].0, actionGroup[i].1)
+          }
+        }
+        Spacer().frame(height: 9)
+        settingsCard {
+          settingsRow(exitRow.0, exitRow.1)
+        }
+        Spacer(minLength: 8)
+        settingsLegend
+          .padding(.horizontal, 12)
+          .frame(width: 245, height: 25)
+          .background(Capsule().fill(cardFill))
+          .overlay(Capsule().strokeBorder(cardStroke, lineWidth: 0.5).allowsHitTesting(false))
+          .shadow(color: .clear, radius: 0)
         Text("北京时间 · 仅读取公开公告")
-          .font(.system(size: 11.5, weight: .regular))
-          .foregroundStyle(Accent.subtle(appearance))
-          .padding(.bottom, 10)
+          .font(.system(size: 10.5, weight: .regular))
+          .foregroundStyle(Accent.subtle(appearance).opacity(0.78))
+          .padding(.top, 7)
+          .padding(.bottom, 13)
           .opacity(Double(max(0, (model.expansion - 0.45) / 0.55)))
       }
-    }.frame(height: max(1, model.currentHeight - 42))
+    }.frame(height: max(1, model.currentHeight - 42), alignment: .top)
+  }
+  private var settingsLegend: some View {
+    HStack(spacing: compact ? 5 : 6) {
+      Marker(provider: .codex, secondary: false, size: compact ? 6.5 : 7.0)
+      Text("自动")
+      Marker(provider: .codex, secondary: true, size: compact ? 6.5 : 7.0).padding(.leading, 2)
+      Text("重置卡")
+      Marker(provider: .gemini, secondary: false, size: compact ? 6.5 : 7.0).padding(.leading, 2)
+      Text("Gemini")
+      Spacer()
+      Text("15分钟")
+        .font(.system(size: compact ? 10 : 10.5, weight: .medium))
+        .monospacedDigit()
+    }
+    .font(.system(size: compact ? 10 : 10.5, weight: .medium))
+    .foregroundStyle(Accent.subtle(appearance))
   }
   var refreshStatus: String {
     if ui.busy { return "更新中" }
@@ -236,13 +355,12 @@ extension CalendarRoot {
   }
   func settingsIcon(_ action: Action) -> String {
     switch action {
-    case .desktopWindow: return "macwindow"
     case .contrast: return "circle.lefthalf.filled"
     case .lock: return ui.locked ? "lock.fill" : "lock.open"
     case .startup: return "power"
     case .restore: return "arrow.up.right.square"
     case .refresh: return "arrow.clockwise"
-    default: return "power.circle"
+    default: return "rectangle.portrait.and.arrow.right"
     }
   }
   var confirmExit: some View {
@@ -282,6 +400,31 @@ extension CalendarRoot {
         }
       }.padding(.bottom, 16)
     }.frame(height: max(1, model.currentHeight - 42))
+  }
+}
+
+private struct SettingsRowButtonStyle: ButtonStyle {
+  let dark: Bool
+  @Environment(\.accessibilityReduceMotion) var still
+  func makeBody(configuration: Configuration) -> some View {
+    SettingsRowHoverBody(configuration: configuration, dark: dark, still: still)
+  }
+}
+private struct SettingsRowHoverBody: View {
+  let configuration: ButtonStyle.Configuration
+  let dark: Bool
+  let still: Bool
+  private typealias HoverState = SwiftUI.State<Bool>
+  @HoverState private var hover: Bool = false
+  var body: some View {
+    configuration.label
+      .background(
+        (dark ? Color.white : Color.primary).opacity(
+          configuration.isPressed ? (dark ? 0.14 : 0.10) : hover ? (dark ? 0.08 : 0.055) : 0
+        )
+      )
+      .onHover { hover = $0 }
+      .animation(still ? nil : .easeOut(duration: 0.12), value: hover)
   }
 }
 

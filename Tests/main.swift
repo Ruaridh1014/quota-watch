@@ -60,7 +60,7 @@ for span: Span in [.week, .month] {
   expect(!ui.canDrag(x: 111, fromTop: 11), "锁定")
   ui.locked = false
 }
-expect(Set(ScreenState.menu.map { $0.0 }).count == 8, "八个独立设置项")
+expect(Set(ScreenState.menu.map { $0.0 }).count == 6, "六个独立设置项")
 var navUI = ScreenState()
 navUI.span = .month
 navUI.navigate(.main)
@@ -168,6 +168,7 @@ expect(Snapshot(both, night + 3600).headline == "明天 08:00 前", "自动预�
 expect(Snapshot(both, monday.midnight).card == nil, "次日移除已发卡")
 card.end = nil
 expect(card.history(night) == "发卡预告", "无时刻发卡")
+expect(card.history(monday.midnight) == "已发卡", "过去日期无时刻发卡不写预告")
 let plain = page.replacingOccurrences(
   of: #""timeKind":"deadline","expectedEnd":"2026-12-28T00:00:00Z""#,
   with: #""timeKind":"day","expectedStart":"2027-01-01""#)
@@ -228,13 +229,14 @@ expect(
 let grSample = Data(
   #"<html><script type="application/json" id="gr-data">{"updated":"2026-12-31","resets":[{"date":"2026-12-28","iso":"2026-12-28T21:11:06Z","title":"Resetting Gemini","scope":"Neon; Gemini","author":"@_mohansolo","kind":"reset"},{"date":"2026-11-25","iso":"2026-11-25T17:24:07Z","title":"Cache raised","scope":"Neon","author":"@_mohansolo","kind":"limit"}]}</script></html>"#.utf8)
 let grFeed = GeminiFeed.parse(grSample)!
-expect(grFeed.events.count == 2 && grFeed.events[0].kind == .reset && grFeed.events[1].kind == .limit, "解析 Gemini 公开公告")
+expect(grFeed.events.count == 1 && grFeed.events[0].kind == .reset, "解析 Gemini 仅保留重置公告并过滤提额")
 expect(grFeed.events[0].shortScope == "Neon" && Day(grFeed.events[0].published) == day("2026-12-29"), "Gemini 北京时间归档日")
 expect(GeminiFeed.parse(Data("<html/>".utf8)) == nil, "Gemini 缺少数据")
 var gCache = GeminiCache()
 gCache.apply(.page(grFeed, "\"g1\""), night)
 let gSnap = GeminiSnapshot(gCache, cutoff)
-expect(gSnap.latestReset == nil && gSnap.latestLimit != nil, "Gemini 历史重置不误选未来公告")
+expect(gSnap.days[day("2026-11-26")] == nil, "Gemini 提额调整不进入日历")
+expect(gSnap.latestReset == nil, "Gemini 历史重置不误选未来公告")
 expect(gSnap.upcomingReset?.id == grFeed.events[0].id, "Gemini 未来预告")
 expect(gSnap.wake == Beijing.next(cutoff), "Gemini 远期预告按 15 分钟唤醒")
 let soonSnap = GeminiSnapshot(gCache, grFeed.events[0].published - 60)
@@ -243,9 +245,10 @@ expect(grFeed.events[0].historyValue(now: cutoff) == "05:11   待重置", "Gemin
 expect(grFeed.events[0].historyValue(now: day("2026-12-30").midnight) == "05:11   已重置", "Gemini 历史事件标已重置")
 expect(GeminiSnapshot(gCache, day("2026-12-30").midnight).latestReset?.timeLabel == "12月29日 05:11", "Gemini 快照")
 expect(GeminiSnapshot(gCache, day("2026-12-30").midnight).upcomingReset == nil, "Gemini 历史公告不当作下次预告")
-expect(gSnap.latestID(includeLimits: false) == grFeed.events[0].id, "Gemini 消息指纹")
-expect(store.save(gCache, "gemini.json") && store.loadGemini().feed?.events.count == 2, "Gemini 独立缓存")
+expect(gSnap.latestID == grFeed.events[0].id, "Gemini 消息指纹")
+expect(store.save(gCache, "gemini.json") && store.loadGemini().feed?.events.count == 1, "Gemini 独立缓存")
 var unsortedGemini = gCache
+unsortedGemini.feed?.events.append(GeminiNotice(published: grFeed.events[0].published - 86400, kind: .reset, title: "older", scope: "all", author: ""))
 unsortedGemini.feed?.events.reverse()
 expect(store.save(unsortedGemini, "gemini_unsorted.json"), "保存未排序 Gemini 缓存")
 let badStore = Storage(temp)

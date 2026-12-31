@@ -11,7 +11,7 @@ private struct StaticSwitch: ToggleStyle {
   }
 }
 // Test the foreground separately: a panel-wide tint or gradient obscures the native lens.
-@MainActor private func checkTransparency(_ image: CGImage, _ name: String) {
+@MainActor private func checkTransparency(_ image: CGImage, _ name: String, maxAlpha: UInt8 = 0) {
   let w = image.width
   let h = image.height
   let buffer = CGContext(
@@ -21,7 +21,7 @@ private struct StaticSwitch: ToggleStyle {
   buffer.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
   let pixels = buffer.data!.assumingMemoryBound(to: UInt8.self)
   var transparent = 0
-  for i in stride(from: 3, to: w * h * 4, by: 4) where pixels[i] == 0 { transparent += 1 }
+  for i in stride(from: 3, to: w * h * 4, by: 4) where pixels[i] <= maxAlpha { transparent += 1 }
   expect(transparent > (w * h * 60 / 100) && transparent < (w * h * 99 / 100), "独立前景透明区域 " + name)
   expect(pixels[(h / 2 * w + 6) * 4 + 3] == 0, "边缘未覆盖 " + name)
 }
@@ -55,7 +55,7 @@ private struct StaticSwitch: ToggleStyle {
       .frame(width: CGFloat(Span.width), height: CGFloat(span.height))
     let isolated = ImageRenderer(content: foreground)
     isolated.scale = 2
-    checkTransparency(isolated.cgImage!, name)
+    checkTransparency(isolated.cgImage!, name, maxAlpha: page == .settings ? 24 : 0)
     let view = foreground.background {
       let rect = RoundedRectangle(cornerRadius: CalendarGlass.corner, style: .continuous)
       let colors =

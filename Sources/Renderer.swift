@@ -186,35 +186,35 @@ struct CalendarRoot: View {
           model.send(.provider(target))
         }
         Text(headerTitle)
-          .font(.system(size: 13, weight: .medium))
+          .font(.system(size: 12.5, weight: .medium))
           .tracking(-0.2)
           .monospacedDigit()
-          .minimumScaleFactor(0.78)
+          .minimumScaleFactor(0.76)
           .padding(.leading, 5)
-        Spacer(minLength: 2)
+        Spacer(minLength: 3)
         Button {
           model.send(.records)
         } label: {
           Text("记录")
-            .font(.system(size: 11.5, weight: .medium))
-            .frame(width: 30, height: 24)
-            .controlFace(radius: 12)
+            .font(.system(size: 11, weight: .medium))
+            .frame(width: 34, height: 24)
+            .controlFace(filled: true, radius: 12)
         }
-        Spacer().frame(width: 3)
+        Spacer().frame(width: 4)
         icon("ellipsis", "日历设置", .go(.settings), fill: true, circle: true, size: 24)
-        Spacer().frame(width: 3)
+        Spacer().frame(width: 4)
         icon("minus", "隐藏日历", .hideWindow, fill: true, circle: true, size: 24)
       }
     } else {
       HStack(spacing: 0) {
-        icon("chevron.left", "返回", .go(ui.page.back), circle: true)
+        icon("chevron.left", "返回", .go(ui.page.back), fill: true, circle: true, size: 24)
         Spacer()
         Text(pageTitle)
           .font(.system(size: 14.5, weight: .medium))
           .tracking(-0.1)
           .monospacedDigit()
         Spacer()
-        icon("xmark", "关闭", .go(.main), fill: true, circle: true)
+        icon("xmark", "关闭", .go(.main), fill: true, circle: true, size: 24)
       }
     }
   }
@@ -293,7 +293,7 @@ struct CalendarRoot: View {
       return (entry?.auto != nil, entry?.card != nil)
     } else {
       let entry = gemini.days[d]
-      return (entry?.reset != nil, ui.showGeminiLimits && entry?.limit != nil)
+      return (entry?.reset != nil, false)
     }
   }
   var days: some View {
@@ -380,7 +380,7 @@ struct DayButton: View {
     if provider == .codex {
       return base + (primary ? " Codex自动重置" : "") + (secondary ? " Codex重置卡" : "")
     }
-    return base + (primary ? " Gemini福利重置" : "") + (secondary ? " Gemini额度调整" : "")
+    return base + (primary ? " Gemini福利重置" : "")
   }
   var body: some View {
     // Unified single-circle geometry for hover, selected, and today states (no wide ovals or double rings).

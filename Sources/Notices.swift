@@ -207,9 +207,7 @@ struct GeminiNotice: Codable, Equatable {
     if clean.count > 14 { return "Antigravity" }
     return clean
   }
-  var summaryTitle: String {
-    kind == .reset ? "福利重置" : "额度调整"
-  }
+  var summaryTitle: String { "福利重置" }
   var timeLabel: String {
     let day = Day(published)
     return "\(day.month)月\(day.day)日 \(Beijing.time(published))"
@@ -219,9 +217,9 @@ struct GeminiNotice: Codable, Equatable {
   }
   func historyValue(now: Date) -> String {
     if published > now {
-      return "\(Beijing.time(published))   " + (kind == .reset ? "待重置" : "待调整")
+      return "\(Beijing.time(published))   待重置"
     }
-    return "\(Beijing.time(published))   " + (kind == .reset ? "已重置" : "已调整")
+    return "\(Beijing.time(published))   已重置"
   }
 }
 
@@ -249,11 +247,12 @@ struct GeminiFeed: Codable, Equatable {
         (-62_135_625_600...253_402_300_800).contains(ts.timeIntervalSince1970)
       else { continue }
       let rawKind = (row["kind"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "reset"
-      let kind: GeminiKind = rawKind == "limit" ? .limit : .reset
+      // Only keep actual quota reset events; skip limit/efficiency adjustment announcements.
+      guard rawKind != "limit" else { continue }
       let title = (row["title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
       let scope = (row["scope"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
       let author = (row["author"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-      list.append(GeminiNotice(published: ts, kind: kind, title: title, scope: scope, author: author))
+      list.append(GeminiNotice(published: ts, kind: .reset, title: title, scope: scope, author: author))
     }
     list.sort { $0.published > $1.published }
     guard !list.isEmpty else { return nil }
@@ -287,45 +286,31 @@ struct GeminiCache: Codable {
 }
 
 struct GeminiSnapshot {
-  struct Entries { var reset, limit: GeminiNotice? }
+  struct Entries { var reset: GeminiNotice? }
   let now: Date
   let today: Day
   private(set) var days = [Day: Entries]()
   let latestReset: GeminiNotice?
-  let latestLimit: GeminiNotice?
   let upcomingReset: GeminiNotice?
   let wake: Date
   let failed: Bool
-  private let latestEventReset: GeminiNotice?
-  private let latestEventLimit: GeminiNotice?
-  func latestID(includeLimits: Bool) -> String? {
-    if includeLimits, let a = latestEventReset, let b = latestEventLimit {
-      return a.published >= b.published ? a.id : b.id
-    }
-    return latestEventReset?.id ?? (includeLimits ? latestEventLimit?.id : nil)
-  }
+  let latestID: String?
   init(_ cache: GeminiCache, _ now: Date) {
     self.now = now
     today = Day(now)
     failed = cache.error != nil
-    let events = cache.feed?.events ?? []
-    latestEventReset = events.first { $0.kind == .reset }
-    latestEventLimit = events.first { $0.kind == .limit }
-    latestReset = events.first { $0.kind == .reset && $0.published <= now }
-    latestLimit = events.first { $0.kind == .limit && $0.published <= now }
-    upcomingReset = events.filter { $0.kind == .reset && $0.published > now }.min { $0.published < $1.published }
+    let resets = (cache.feed?.events ?? []).filter { $0.kind == .reset }
+    latestID = resets.first?.id
+    latestReset = resets.first { $0.published <= now }
+    upcomingReset = resets.filter { $0.published > now }.min { $0.published < $1.published }
     var nextWake = Beijing.next(now)
     if let target = upcomingReset?.published, target > now {
       nextWake = min(nextWake, target)
     }
     wake = nextWake
-    for item in events {
+    for item in resets {
       let day = Day(item.published)
-      if item.kind == .reset {
-        if days[day]?.reset == nil { days[day, default: Entries()].reset = item }
-      } else if days[day]?.limit == nil {
-        days[day, default: Entries()].limit = item
-      }
+      if days[day]?.reset == nil { days[day, default: Entries()].reset = item }
     }
   }
 }

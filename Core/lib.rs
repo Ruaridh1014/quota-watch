@@ -116,8 +116,9 @@ impl Notice {
         else if self.kind==1 {2} else {1}
     }
     fn text(self,now:i64,history:bool)->String {
-        let archived=self.kind==0 && self.phase==2 && self.scheduled()==NONE && self.published<=now;
-        if history && (archived || self.stage(now)!=0) {
+        let past_day=rc_day(self.event())<rc_day(now);
+        let archived=self.scheduled()==NONE && (past_day || (self.kind==0 && self.phase==2 && self.published<=now));
+        if history && (archived || past_day || self.stage(now)!=0) {
             if self.kind==0 {
                 if self.scheduled()!=NONE && !self.date_only(){return format!("{}   已重置",clock(self.scheduled()))}
                 return "已重置".into()
@@ -263,6 +264,15 @@ mod tests {
         assert_eq!(&html[r.offset as usize..(r.offset + r.length) as usize], br#"{"resets":[]}"#);
         let missing = unsafe { rc_payload(html.as_ptr(), html.len()) };
         assert_eq!(missing.length, 0);
+    }
+    #[test] fn past_dates_never_show_preview(){
+        let past_card = Notice{published:100_000,kind:1,phase:2,start:NONE,end:NONE,deadline:0,precision:-1,approx:0};
+        assert_eq!(past_card.text(200_000, true), "发卡预告");
+        assert_eq!(past_card.text(DAY + 1_000, true), "已发卡");
+        let past_auto = Notice{published:100_000,kind:0,phase:0,start:NONE,end:NONE,deadline:0,precision:-1,approx:0};
+        assert_eq!(past_auto.text(DAY + 1_000, true), "已重置");
+        let past_dated_card = Notice{published:100_000,kind:1,phase:2,start:NONE,end:200_000,deadline:1,precision:0,approx:0};
+        assert_eq!(past_dated_card.text(DAY + 1_000, true), "08:03   已发卡");
     }
     #[test] fn undated_and_superseded_auto_omit_calendar_dots(){
         let undated = Notice{published:100_000,kind:0,phase:0,start:NONE,end:NONE,deadline:0,precision:-1,approx:0};

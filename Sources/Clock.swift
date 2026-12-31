@@ -86,7 +86,7 @@ enum Action: Hashable {
   case pickDay(Day)
   case provider(Provider)
   case toggle, records, refresh, lock, startup, restore, quit, contrast, dismiss
-  case geminiLimits, desktopWindow, hideWindow
+  case hideWindow
 }
 struct Grid {
   static let allWeekdays = ["一", "二", "三", "四", "五", "六", "日"]
@@ -138,9 +138,8 @@ struct Grid {
 
 struct ScreenState {
   static let menu: [(Action, String)] = [
-    (.desktopWindow, "显示桌面悬浮窗"), (.contrast, "加深背景"), (.geminiLimits, "显示 Gemini 提额"),
-    (.lock, "锁定位置"), (.startup, "登录时自动启动"), (.restore, "移回主屏右上角"),
-    (.refresh, "立即刷新"), (.go(.exit), "退出日历"),
+    (.contrast, "加深背景"), (.lock, "锁定位置"), (.startup, "登录时自动启动"),
+    (.restore, "移回主屏右上角"), (.refresh, "立即刷新"), (.go(.exit), "退出日历"),
   ]
   var provider: Provider = .codex
   var page: Page = .main
@@ -151,7 +150,6 @@ struct ScreenState {
   var locked = false
   var startup = false
   var deeper = false
-  var showGeminiLimits = false
   var showDesktopWindow = false
   var unreadCodex = false
   var unreadGemini = false
@@ -173,8 +171,8 @@ struct ScreenState {
   }
   func canDrag(x: CGFloat, fromTop y: CGFloat) -> Bool {
     guard !locked, (0..<42).contains(y) else { return false }
-    // Leftmost 14..66pt is the 2-logo switcher; rightmost 172..273pt holds "记录", "…" and "隐藏".
-    return showsSwitcher ? (68..<172).contains(x) : (48..<225).contains(x)
+    // Leftmost 14..66pt is the 2-logo switcher; rightmost 169..273pt holds "记录", "…" and "隐藏".
+    return showsSwitcher ? (68..<168).contains(x) : (48..<225).contains(x)
   }
   mutating func navigate(_ next: Page) {
     page = next

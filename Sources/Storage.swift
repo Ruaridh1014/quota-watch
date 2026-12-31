@@ -9,7 +9,6 @@ struct Position: Codable {
   var deeper: Bool?
   // Added in 3.0 for dual-provider AI quota reset tracking.
   var activeProvider: Provider?
-  var showGeminiLimits: Bool?
   var seenCodexID: String?
   var seenGeminiID: String?
   var unreadCodex: Bool?

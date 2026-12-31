@@ -4,7 +4,7 @@
 
 [简体中文](README.md) | **English**
 
-A lightweight native macOS desktop glass widget (SwiftUI + AppKit + Rust core) for tracking public quota reset announcements from **OpenAI Codex** and **Google Gemini (Antigravity)**.
+A lightweight native macOS desktop glass widget (SwiftUI + AppKit + Rust core) for tracking public quota reset announcements from **OpenAI Codex** (auto resets & banked reset cards) and **Google Gemini (Antigravity)** (bonus resets only).
 
 <br>
 
@@ -18,41 +18,44 @@ A lightweight native macOS desktop glass widget (SwiftUI + AppKit + Rust core) f
 
 ## Features
 
-- **Dual-Provider Switcher**: Top-left `[ Codex | Gemini ]` pill switcher. When the *inactive* provider gets a new announcement, its icon glows and pulses until you switch over; the active provider stays calm.
+- **Resets & Banked Cards Only**:
+  - **Codex**: glacial blue 6-petal mark = automatic reset, champagne gold 6-petal mark = banked reset card.
+  - **Gemini**: soft purple 4-point star = official bonus reset (e.g., surprise holiday resets). Limit/efficiency adjustment posts (`kind: "limit"`) are filtered out completely.
+- **Dual-Provider Switcher**: Top-left `[ Codex | Gemini ]` pill switcher. When the *inactive* provider gets a new reset announcement, its icon glows and pulses until you switch over; the active provider stays calm.
 - **Week & Month Views**: `273 × 210 pt` compact week view and `273 × 322 pt` expanded month view with a smooth 120Hz top-pinned animation.
 - **Thoughtful Calendar Behavior**:
   - **Today anchored at slot 2**: Weekday headers rotate automatically so *Today* always sits in the second column from the left (e.g., on Thursday Dec 31: `Wed Thu Fri Sat Sun Mon Tue` → `30 [31] 1 2 3 4 5`), keeping yesterday, today, and the next 5 days in view.
+  - **Clean past-day wording**: Past dates (including undated historical cards) always read **`已重置`** / **`已发卡`** instead of showing future preview wording.
   - Clicking an adjacent-month gray day in month view highlights it in place without unexpectedly jumping months.
-  - Clicking either the **Today** (`今天`) button or today's date cell returns straight to today's home view (next reset headline).
-  - Click **Records** (`记录`) in the top-right to inspect today's records, or click **`−`** to immediately hide the floating window back to the menu bar.
-- **Liquid Glass Aesthetics**: Uses `NSGlassEffectView` on macOS 26+ (guarded `_variant = 11` glossy bubble lens with a `22%` black tint on macOS 27, falling back cleanly to public `.clear` when unsupported), layered above an `18%` black contrast underlay (`36%` with **Darker Backdrop** enabled). SwiftUI content renders cleanly above the glass layer without refraction distortion.
-- **Color Legend**:
-  - **Codex**: glacial blue 6-petal mark = automatic reset, champagne gold 6-petal mark = banked reset card.
-  - **Gemini**: soft purple 4-point star = official bonus reset, hollow star = optional quota limit update (toggleable in the menu).
-- **Menu Bar & Floating Window**: Launches in the menu bar only by default. Left-click the menu bar calendar icon to peek at the widget for 12 seconds (click again to hide immediately), or right-click to open settings (**Show Desktop Window**, show Gemini limit updates, Darker Backdrop, Lock Position, Launch at Login, Move to Top-Right, Refresh Now, Quit).
+  - Clicking either the **Today** (`今天`) button or today's date cell returns straight to today's home view.
+- **Refined Liquid Glass UI & Native Motion**:
+  - Unified `24pt` frosted pill/circle header controls (`记录`, `…`, `−`, `<`, `×`).
+  - Uses `NSGlassEffectView` on macOS 26+ (guarded `_variant = 11` bubble lens on macOS 27 with its harsh top/bottom specular rim layer softened to a satin sheen, falling back cleanly to public `.clear`), layered above an `18%` black contrast underlay (`36%` with **Darker Backdrop**).
+  - **Inset Grouped Settings Page**: Redesign inspired by macOS System Settings with translucent grouped cards, muted tonal icon badges, status pill (`下次 HH:MM`), and 6 crisp items.
+- **Manual Menu Bar Toggle (No Auto-Hide)**: Left-click the menu bar calendar icon to smoothly show or hide the widget — it stays open until you click again or press **`−`**, minimizing cleanly toward the menu bar icon with native spring/ease-in motion (honoring Reduce Motion). Right-click the menu bar icon to open Settings directly.
 
 ## Download & Install
 
-Download `quota-watch-3.1.0-arm64-macOS.zip` from [**`v3.1.0` Release**](https://github.com/Ruaridh1014/quota-watch/releases/tag/v3.1.0) (Apple Silicon / `arm64`, macOS 13+; Liquid Glass on macOS 26+) and move `AI 额度重置日历.app` into `/Applications/`.
+Download `quota-watch-3.2.0-arm64-macOS.zip` from [**`v3.2.0` Release**](https://github.com/Ruaridh1014/quota-watch/releases/tag/v3.2.0) (Apple Silicon / `arm64`, macOS 13+; Liquid Glass on macOS 26+) and move `AI 额度重置日历.app` into `/Applications/`.
 
 - The prebuilt bundle is **ad-hoc signed** with zero personal certificates or Team IDs — **no 7-day re-signing required**.
 - If Gatekeeper blocks first launch, allow it under **System Settings → Privacy & Security → Open Anyway**, or run:
   ```bash
   xattr -dr com.apple.quarantine "/Applications/AI 额度重置日历.app"
   ```
-- Starts in the menu bar by default; right-click the menu bar icon and enable **Show Desktop Window** to keep it on your desktop.
+- Click the menu bar calendar icon to toggle the widget, or click **`−`** in the widget header to minimize it back to the menu bar.
 
 ## Architecture
 
-- `Core/calendar.rs`, `Core/lib.rs`, `Core/Calendar.h` — Zero-dependency Rust static library handling UTC+8 calendar math, full month grids, bounded public HTML extraction (`initial-summary` and `gr-data`), deduplication/sorting, wakeup scheduling, and the C ABI.
+- `Core/calendar.rs`, `Core/lib.rs`, `Core/Calendar.h` — Zero-dependency Rust static library handling UTC+8 calendar math, full month grids, bounded public HTML extraction (`initial-summary` and `gr-data`), deduplication/sorting, past-date archival wording, wakeup scheduling, and the C ABI.
 - `Sources/BrandMarks.swift` — Vector Codex / Gemini logos and the animated dual-provider pill switcher.
-- `Sources/Clock.swift`, `Sources/Notices.swift`, `Sources/Storage.swift` — Calendar state machine, dual-provider models, and local JSON caching (`state.json`, `gemini.json`, `position.json`).
-- `Sources/Widget.swift`, `Sources/Renderer.swift`, `Sources/Panels.swift`, `Sources/Canvas.swift`, `Sources/Controller.swift` — Borderless AppKit panel, glass backdrop container, SwiftUI views, mini calendar leaf drawing, and refresh / login-item controller.
+- `Sources/Clock.swift`, `Sources/Notices.swift`, `Sources/Storage.swift` — Calendar state machine, dual-provider models (filtering out Gemini `limit` announcements), and local JSON caching (`state.json`, `gemini.json`, `position.json`).
+- `Sources/Widget.swift`, `Sources/Renderer.swift`, `Sources/Panels.swift`, `Sources/Canvas.swift`, `Sources/Controller.swift` — Borderless AppKit panel, rim-softened glass backdrop, minimize/present animations, SwiftUI views, grouped glass settings page, mini calendar leaf drawing, and refresh / login-item controller.
 
 ## Privacy & Refresh Behavior
 
 - **Codex**: Reads `id="initial-summary"` from `https://whenreset.cn/zh/`.
-- **Gemini / Antigravity**: Reads `id="gr-data"` from `https://www.geminireset.net/`.
+- **Gemini / Antigravity**: Reads `id="gr-data"` from `https://www.geminireset.net/` (resets only; limit updates skipped).
 - No JavaScript execution, no HTTP redirects, no cookies, no credentials, and no account sign-in.
 - Local storage stays exclusively in `~/Library/Application Support/CodexResetCalendar/` (`state.json`, `gemini.json`, `position.json`).
 - Refreshes at `:00`, `:15`, `:30`, `:45` (**UTC+8**) using `ETag` / `If-None-Match` (`304`) conditional requests, `User-Agent: quota-watch/3.0 (+https://github.com/Ruaridh1014/quota-watch)`, and a 5-minute manual refresh cooldown; keeps the last cached data when offline.
@@ -64,7 +67,7 @@ Download `quota-watch-3.1.0-arm64-macOS.zip` from [**`v3.1.0` Release**](https:/
 Requires Apple Silicon macOS with **Rust**, **Cargo**, **Swift 6**, and **macOS SDK 26/27**. No third-party Cargo crates or Swift packages are required.
 
 ```bash
-./test.command    # Run Rust unit tests (6), Swift integration tests (425 assertions), and generate 14 preview PNGs
+./test.command    # Run Rust unit tests (7), Swift integration tests (427 assertions), and generate 14 preview PNGs
 ./build.command   # Build and ad-hoc sign build/AI 额度重置日历.app
 ```
 

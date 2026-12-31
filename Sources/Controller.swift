@@ -19,7 +19,7 @@ final class CalendarController: NSObject, NSApplicationDelegate {
   private var panel: DesktopPanel!
   private var widget: CalendarModel!
   private var menuItem: NSStatusItem!
-  private var clockTimer, toastTimer, peekTimer: Timer?
+  private var clockTimer, toastTimer: Timer?
   private var sizeUpdate: DispatchWorkItem?
   private let desktopLevel = NSWindow.Level(
     rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
@@ -29,7 +29,6 @@ final class CalendarController: NSObject, NSApplicationDelegate {
     ui.locked = position.locked
     ui.deeper = position.deeper ?? false
     ui.provider = position.activeProvider ?? .codex
-    ui.showGeminiLimits = position.showGeminiLimits ?? false
     ui.showDesktopWindow = position.showDesktopWindow ?? false
     ui.unreadCodex = position.unreadCodex ?? false
     ui.unreadGemini = position.unreadGemini ?? false
@@ -43,7 +42,7 @@ final class CalendarController: NSObject, NSApplicationDelegate {
       position.seenCodexID = id
       initializedSeen = true
     }
-    if position.seenGeminiID == nil, let id = geminiSnapshot.latestID(includeLimits: ui.showGeminiLimits) {
+    if position.seenGeminiID == nil, let id = geminiSnapshot.latestID {
       position.seenGeminiID = id
       initializedSeen = true
     }
@@ -105,8 +104,7 @@ final class CalendarController: NSObject, NSApplicationDelegate {
       object: nil)
     panel.level = desktopLevel
     if ui.showDesktopWindow {
-      panel.orderFrontRegardless()
-      peek()
+      widget.presentPanel(panel, level: desktopLevel, anchorScreenX: statusItemScreenX())
     } else {
       panel.orderOut(nil)
     }
@@ -114,52 +112,59 @@ final class CalendarController: NSObject, NSApplicationDelegate {
   }
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool
   {
-    if panel != nil && ui.showDesktopWindow { reveal(.main) }
+    if panel != nil && (!panel.isVisible || widget.isHiding) {
+      reveal(.main, level: ui.showDesktopWindow ? desktopLevel : .floating)
+    }
     return false
   }
   func applicationWillTerminate(_ notification: Notification) {
     clockTimer?.invalidate()
-    peekTimer?.invalidate()
     toastTimer?.invalidate()
     if let menuItem { NSStatusBar.system.removeStatusItem(menuItem) }
+  }
+  private func statusItemScreenX() -> CGFloat? {
+    guard let button = menuItem?.button, let window = button.window else { return nil }
+    let rect = window.convertToScreen(button.convert(button.bounds, to: nil))
+    return rect.midX
   }
   @objc private func menuPressed(_ sender: Any?) {
     let event = NSApp.currentEvent
     let settings = event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true
-    if !ui.showDesktopWindow && panel.isVisible && !settings {
-      peekTimer?.invalidate()
-      peekTimer = nil
-      panel.orderOut(nil)
+    let showing = panel.isVisible && !widget.isHiding
+    if !settings {
+      if showing {
+        ui.showDesktopWindow = false
+        position.showDesktopWindow = false
+        savePosition()
+        widget.dismissPanel(panel, anchorScreenX: statusItemScreenX())
+      } else {
+        ui.showDesktopWindow = true
+        position.showDesktopWindow = true
+        savePosition()
+        reveal(.main, level: .floating)
+      }
       return
     }
-    reveal(settings ? .settings : .main)
+    if showing && ui.page == .settings {
+      ui.showDesktopWindow = false
+      position.showDesktopWindow = false
+      savePosition()
+      widget.dismissPanel(panel, anchorScreenX: statusItemScreenX())
+      return
+    }
+    ui.showDesktopWindow = true
+    position.showDesktopWindow = true
+    savePosition()
+    reveal(.settings, level: .floating)
   }
-  private func reveal(_ page: Page) {
+  private func reveal(_ page: Page, level: NSWindow.Level = .floating) {
     navigate(page)
-    peek()
     repaint()
+    widget.presentPanel(panel, level: level, anchorScreenX: statusItemScreenX())
   }
   func toggleMenu() {
     navigate(ui.page == .settings ? .main : .settings)
-    if peekTimer != nil { peek() }
     repaint(true)
-  }
-  private func peek() {
-    peekTimer?.invalidate()
-    panel.level = .floating
-    panel.orderFrontRegardless()
-    peekTimer = Timer.scheduledTimer(withTimeInterval: 12, repeats: false) { [weak self] _ in
-      MainActor.assumeIsolated {
-        guard let self else { return }
-        self.peekTimer = nil
-        if self.ui.showDesktopWindow {
-          self.panel.level = self.desktopLevel
-          self.panel.orderFrontRegardless()
-        } else {
-          self.panel.orderOut(nil)
-        }
-      }
-    }
   }
   private func targetScreen() -> NSScreen? {
     let screens = NSScreen.screens
@@ -226,7 +231,6 @@ final class CalendarController: NSObject, NSApplicationDelegate {
     if page == .settings { ui.startup = SMAppService.mainApp.status == .enabled }
   }
   func perform(_ action: Action) {
-    if peekTimer != nil { peek() }
     switch action {
     case .go(let page): navigate(page)
     case .pickDay(let day):
@@ -244,39 +248,16 @@ final class CalendarController: NSObject, NSApplicationDelegate {
       } else {
         ui.unreadGemini = false
         position.unreadGemini = false
-        if let id = geminiSnapshot.latestID(includeLimits: ui.showGeminiLimits) {
+        if let id = geminiSnapshot.latestID {
           position.seenGeminiID = id
         }
       }
       savePosition()
-    case .geminiLimits:
-      ui.showGeminiLimits.toggle()
-      position.showGeminiLimits = ui.showGeminiLimits
-      if ui.provider == .gemini, let id = geminiSnapshot.latestID(includeLimits: ui.showGeminiLimits) {
-        position.seenGeminiID = id
-        ui.unreadGemini = false
-        position.unreadGemini = false
-      }
-      savePosition()
-    case .desktopWindow:
-      ui.showDesktopWindow.toggle()
-      position.showDesktopWindow = ui.showDesktopWindow
-      savePosition()
-      if ui.showDesktopWindow {
-        panel.level = desktopLevel
-        panel.orderFrontRegardless()
-      } else {
-        peekTimer?.invalidate()
-        peekTimer = nil
-        panel.orderOut(nil)
-      }
     case .hideWindow:
       ui.showDesktopWindow = false
       position.showDesktopWindow = false
       savePosition()
-      peekTimer?.invalidate()
-      peekTimer = nil
-      panel.orderOut(nil)
+      widget.dismissPanel(panel, anchorScreenX: statusItemScreenX())
       return
     case .toggle:
       changeSpan()
@@ -311,9 +292,12 @@ final class CalendarController: NSObject, NSApplicationDelegate {
       position.x = nil
       position.top = nil
       navigate(.main)
+      widget.resetPanel(panel)
       place()
       savePosition()
-      peek()
+      widget.presentPanel(
+        panel, level: ui.showDesktopWindow ? desktopLevel : .floating,
+        anchorScreenX: statusItemScreenX())
     case .quit:
       NSApp.terminate(nil)
       return
@@ -511,9 +495,7 @@ final class CalendarController: NSObject, NSApplicationDelegate {
     let now = Date()
     geminiCache.apply(reply, now)
     geminiSnapshot = GeminiSnapshot(geminiCache, now)
-    updateUnread(
-      for: .gemini,
-      latestID: geminiSnapshot.latestID(includeLimits: ui.showGeminiLimits))
+    updateUnread(for: .gemini, latestID: geminiSnapshot.latestID)
     if !store.save(geminiCache, "gemini.json") {
       if manualGeminiPending {
         manualGeminiPending = false
