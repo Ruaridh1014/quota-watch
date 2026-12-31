@@ -86,19 +86,36 @@ enum Action: Hashable {
   case pickDay(Day)
   case provider(Provider)
   case toggle, records, refresh, lock, startup, restore, quit, contrast, dismiss
-  case geminiLimits, desktopWindow
+  case geminiLimits, desktopWindow, hideWindow
 }
 struct Grid {
+  static let allWeekdays = ["一", "二", "三", "四", "五", "六", "日"]
   let span: Span
   let anchor, start: Day
   let rows: Int
+  let firstWeekday: Int
   init(_ page: Page, _ today: Day, _ span: Span, viewAnchor: Day? = nil) {
     self.span = span
     let focus = (span == .month ? (viewAnchor ?? page.focus) : page.focus) ?? today
-    let grid = rc_grid(Int64(focus.key), span == .week ? 0 : 1)
-    anchor = Day(key: Int(grid.anchor))
-    start = Day(key: Int(grid.start))
-    rows = Int(grid.rows)
+    // Shift the column cycle so "today" always lands in slot 1 (second column from the left).
+    let todayWd = Int(rc_parts(Int64(today.key)).weekday)
+    let firstWd = (todayWd + 6) % 7
+    firstWeekday = firstWd
+    let base = rc_grid(Int64(focus.key), span == .week ? 0 : 1)
+    let anchorDay = Day(key: Int(base.anchor))
+    anchor = anchorDay
+    let anchorWd = Int(rc_parts(Int64(anchorDay.key)).weekday)
+    let lead = (anchorWd - firstWd + 7) % 7
+    start = anchorDay.adding(-lead)
+    if span == .week {
+      rows = 1
+    } else {
+      let nextMonth = Day(key: Int(rc_shift(Int64(anchorDay.key), 1, 1)))
+      rows = max(5, (nextMonth.key - start.key + 6) / 7)
+    }
+  }
+  var weekdayLabels: [String] {
+    (0..<7).map { Self.allWeekdays[(firstWeekday + $0) % 7] }
   }
   var title: String {
     let end = start.adding(6)
@@ -156,8 +173,8 @@ struct ScreenState {
   }
   func canDrag(x: CGFloat, fromTop y: CGFloat) -> Bool {
     guard !locked, (0..<42).contains(y) else { return false }
-    // Leftmost 14..66pt is the 2-logo switcher; rightmost 184..273pt holds "记录" & "…".
-    return showsSwitcher ? (68..<184).contains(x) : (48..<225).contains(x)
+    // Leftmost 14..66pt is the 2-logo switcher; rightmost 172..273pt holds "记录", "…" and "隐藏".
+    return showsSwitcher ? (68..<172).contains(x) : (48..<225).contains(x)
   }
   mutating func navigate(_ next: Page) {
     page = next

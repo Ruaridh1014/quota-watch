@@ -186,22 +186,24 @@ struct CalendarRoot: View {
           model.send(.provider(target))
         }
         Text(headerTitle)
-          .font(.system(size: 13.5, weight: .medium))
+          .font(.system(size: 13, weight: .medium))
           .tracking(-0.2)
           .monospacedDigit()
-          .minimumScaleFactor(0.82)
-          .padding(.leading, 6)
+          .minimumScaleFactor(0.78)
+          .padding(.leading, 5)
         Spacer(minLength: 2)
         Button {
           model.send(.records)
         } label: {
           Text("记录")
-            .font(.system(size: 12, weight: .medium))
-            .frame(width: 34, height: 26)
-            .controlFace(radius: 13)
+            .font(.system(size: 11.5, weight: .medium))
+            .frame(width: 30, height: 24)
+            .controlFace(radius: 12)
         }
         Spacer().frame(width: 3)
-        icon("ellipsis", "日历设置", .go(.settings), fill: true, circle: true)
+        icon("ellipsis", "日历设置", .go(.settings), fill: true, circle: true, size: 24)
+        Spacer().frame(width: 3)
+        icon("minus", "隐藏日历", .hideWindow, fill: true, circle: true, size: 24)
       }
     } else {
       HStack(spacing: 0) {
@@ -278,8 +280,8 @@ struct CalendarRoot: View {
   }
   var weekdays: some View {
     HStack(spacing: 0) {
-      ForEach(["一", "二", "三", "四", "五", "六", "日"], id: \.self) { name in
-        Text(name)
+      ForEach(0..<7, id: \.self) { col in
+        Text(grid.weekdayLabels[col])
           .frame(width: 35)
           .font(.system(size: 11.5, weight: .medium))
       }

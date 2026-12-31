@@ -116,8 +116,6 @@ private func dayMarks(
   return (data.geminiResetDays.contains(day), showGeminiLimits && data.geminiLimitDays.contains(day))
 }
 
-private let weekdayLabels = ["一", "二", "三", "四", "五", "六", "日"]
-
 private extension View {
   func widgetGlassBackground() -> some View {
     self.containerBackground(for: .widget) {
@@ -129,6 +127,8 @@ private extension View {
 private struct WidgetSwitcherPill: View {
   let active: Provider
   let scheme: ColorScheme
+  var unreadCodex = false
+  var unreadGemini = false
   var body: some View {
     HStack(spacing: 2) {
       segment(.codex)
@@ -143,17 +143,33 @@ private struct WidgetSwitcherPill: View {
   }
   private func segment(_ provider: Provider) -> some View {
     let selected = active == provider
+    let alerting = (provider == .codex ? unreadCodex : unreadGemini) && !selected
+    let tint = WidgetPalette.accent(provider, scheme)
     let color: Color =
       selected
-      ? WidgetPalette.accent(provider, scheme)
-      : (scheme == .dark ? Color.white : Color.primary).opacity(0.60)
+      ? tint
+      : alerting
+        ? tint
+        : (scheme == .dark ? Color.white : Color.primary).opacity(0.60)
     return ZStack {
       if selected {
         Capsule()
           .fill(scheme == .dark ? Color.white.opacity(0.26) : Color.white.opacity(0.95))
+      } else if alerting {
+        Capsule()
+          .fill(tint.opacity(0.30))
+          .overlay(Capsule().strokeBorder(tint.opacity(0.92), lineWidth: 1.0))
       }
       WidgetBrandMark(provider: provider, color: color, size: 12, lineWidth: 1.25)
         .widgetAccentable()
+      if alerting {
+        Circle()
+          .fill(tint)
+          .frame(width: 5, height: 5)
+          .overlay(Circle().stroke(Color.white.opacity(0.9), lineWidth: 0.6))
+          .offset(x: 7.5, y: -6)
+          .widgetAccentable()
+      }
     }
     .frame(width: 24, height: 20)
   }
@@ -166,29 +182,32 @@ struct SmallWeekWidgetView: View {
   @Environment(\.colorScheme) private var scheme
 
   var body: some View {
-    let provider = entry.provider
+    let provider = entry.data.smallProvider
     let grid = Grid(.main, entry.data.today, .week)
     let hasNext = entry.data.hasUpcoming(for: provider)
     let selected = entry.data.selectedSmallDay
 
     VStack(alignment: .leading, spacing: 0) {
-      HStack(spacing: 6) {
-        WidgetBrandMark(
-          provider: provider,
-          color: WidgetPalette.accent(provider, scheme),
-          size: 14,
-          lineWidth: 1.4)
-          .widgetAccentable()
-        Text(provider.title)
-          .font(.system(size: 13.5, weight: .semibold))
-          .foregroundStyle(WidgetPalette.primary(scheme))
+      HStack(spacing: 5) {
+        Button(intent: SwitchSmallProviderIntent()) {
+          WidgetSwitcherPill(
+            active: provider,
+            scheme: scheme,
+            unreadCodex: entry.data.unreadCodexSmall,
+            unreadGemini: entry.data.unreadGeminiSmall)
+        }
+        .buttonStyle(.plain)
+        Text("\(entry.data.today.month)月")
+          .font(.system(size: 11.5, weight: .semibold))
+          .monospacedDigit()
+          .foregroundStyle(WidgetPalette.secondary(scheme))
         Spacer(minLength: 2)
         Button(intent: RefreshWidgetsIntent()) {
           Image(systemName: "arrow.clockwise")
             .font(.system(size: 11, weight: .semibold))
             .foregroundStyle(WidgetPalette.secondary(scheme))
             .frame(width: 22, height: 22)
-            .contentShape(Circle())
+            .background(WidgetPalette.pillFill(scheme), in: Circle())
         }
         .buttonStyle(.plain)
       }
@@ -209,15 +228,18 @@ struct SmallWeekWidgetView: View {
               .minimumScaleFactor(0.8)
               .foregroundStyle(WidgetPalette.primary(scheme))
           } else {
-            Text(hasNext ? "下次重置" : "当前无预告")
+            Text(entry.data.upcomingKicker(for: provider, compact: true))
               .font(.system(size: 11, weight: .medium))
-              .foregroundStyle(WidgetPalette.secondary(scheme))
+              .foregroundStyle(
+                entry.data.isCardOnlyHeadline(for: provider)
+                  ? WidgetPalette.cardAccent(scheme)
+                  : WidgetPalette.secondary(scheme))
             Text(entry.data.upcomingTitle(for: provider, compact: true))
-              .font(.system(size: hasNext ? 19 : 16.5, weight: hasNext ? .bold : .semibold))
+              .font(.system(size: hasNext ? 18 : 16.5, weight: hasNext ? .bold : .semibold))
               .tracking(-0.2)
               .monospacedDigit()
               .lineLimit(1)
-              .minimumScaleFactor(0.8)
+              .minimumScaleFactor(0.68)
               .foregroundStyle(WidgetPalette.primary(scheme))
           }
         }
@@ -240,7 +262,7 @@ struct SmallWeekWidgetView: View {
               day: d, provider: provider, data: entry.data, showGeminiLimits: entry.showGeminiLimits)
             Button(intent: SelectWidgetDayIntent(dayKey: d.key, target: "small")) {
               VStack(spacing: 2) {
-                Text(weekdayLabels[col])
+                Text(grid.weekdayLabels[col])
                   .font(.system(size: 9.5, weight: .medium))
                   .foregroundStyle(WidgetPalette.secondary(scheme))
                 ZStack {
@@ -354,28 +376,36 @@ struct DualMediumWidgetView: View {
           } else {
             HStack(alignment: .center, spacing: 4) {
               VStack(alignment: .leading, spacing: 3.5) {
-                Text(hasNext ? "下次重置" : "当前无预告")
+                Text(entry.data.upcomingKicker(for: provider, compact: true))
                   .font(.system(size: 11, weight: .medium))
-                  .foregroundStyle(WidgetPalette.secondary(scheme))
+                  .foregroundStyle(
+                    entry.data.isCardOnlyHeadline(for: provider)
+                      ? WidgetPalette.cardAccent(scheme)
+                      : WidgetPalette.secondary(scheme))
                 Text(entry.data.upcomingTitle(for: provider, compact: true))
-                  .font(.system(size: hasNext ? 18.5 : 16.5, weight: .semibold))
+                  .font(.system(size: hasNext ? 16 : 16.5, weight: .semibold))
                   .tracking(-0.2)
                   .monospacedDigit()
                   .lineLimit(1)
-                  .minimumScaleFactor(0.8)
+                  .minimumScaleFactor(0.65)
                   .foregroundStyle(WidgetPalette.primary(scheme))
-                Text(entry.data.lastText(for: provider))
-                  .font(.system(size: 11, weight: .medium))
-                  .monospacedDigit()
-                  .lineLimit(1)
-                  .minimumScaleFactor(0.82)
-                  .foregroundStyle(WidgetPalette.secondary(scheme))
+                Text(
+                  provider == .codex
+                    ? (entry.data.secondaryCardNote() ?? entry.data.lastText(for: provider))
+                    : entry.data.lastText(for: provider)
+                )
+                .font(.system(size: 10.5, weight: .medium))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.76)
+                .foregroundStyle(WidgetPalette.secondary(scheme))
               }
               Spacer(minLength: 2)
               WidgetMiniLeaf(
                 provider: provider,
                 monthLabel: entry.data.leafMonth(for: provider),
                 dayLabel: entry.data.leafDay(for: provider),
+                isCard: entry.data.isCardOnlyHeadline(for: provider),
                 width: 40,
                 height: 38)
             }
@@ -406,7 +436,11 @@ struct WeekMediumWidgetView: View {
     VStack(spacing: 0) {
       HStack(spacing: 8) {
         Button(intent: SwitchWeekProviderIntent()) {
-          WidgetSwitcherPill(active: provider, scheme: scheme)
+          WidgetSwitcherPill(
+            active: provider,
+            scheme: scheme,
+            unreadCodex: entry.data.unreadCodexWeek,
+            unreadGemini: entry.data.unreadGeminiWeek)
         }
         .buttonStyle(.plain)
 
@@ -444,15 +478,18 @@ struct WeekMediumWidgetView: View {
               .minimumScaleFactor(0.8)
               .foregroundStyle(WidgetPalette.primary(scheme))
           } else {
-            Text(hasNext ? "下次重置 · 北京时间" : "当前无新预告")
+            Text(entry.data.upcomingKicker(for: provider, compact: false))
               .font(.system(size: 11.5, weight: .medium))
-              .foregroundStyle(WidgetPalette.secondary(scheme))
+              .foregroundStyle(
+                entry.data.isCardOnlyHeadline(for: provider)
+                  ? WidgetPalette.cardAccent(scheme)
+                  : WidgetPalette.secondary(scheme))
             Text(entry.data.upcomingTitle(for: provider, compact: false))
               .font(.system(size: hasNext ? 20 : 16.5, weight: hasNext ? .bold : .semibold))
               .tracking(-0.2)
               .monospacedDigit()
               .lineLimit(1)
-              .minimumScaleFactor(0.8)
+              .minimumScaleFactor(0.75)
               .foregroundStyle(WidgetPalette.primary(scheme))
           }
         }
@@ -461,6 +498,7 @@ struct WeekMediumWidgetView: View {
           provider: provider,
           monthLabel: selected.map { "\($0.month)月" } ?? entry.data.leafMonth(for: provider),
           dayLabel: selected.map { String(format: "%02d", $0.day) } ?? entry.data.leafDay(for: provider),
+          isCard: selected == nil && entry.data.isCardOnlyHeadline(for: provider),
           width: 44,
           height: 39)
       }
@@ -479,7 +517,7 @@ struct WeekMediumWidgetView: View {
               day: d, provider: provider, data: entry.data, showGeminiLimits: entry.showGeminiLimits)
             Button(intent: SelectWidgetDayIntent(dayKey: d.key, target: "week")) {
               VStack(spacing: 2.5) {
-                Text(weekdayLabels[col])
+                Text(grid.weekdayLabels[col])
                   .font(.system(size: 10.5, weight: .medium))
                   .foregroundStyle(WidgetPalette.secondary(scheme))
                 ZStack {
@@ -550,7 +588,11 @@ struct LargeMonthWidgetView: View {
       // Top toolbar: [ Codex | Gemini ]   2026年12月   今天  <  >  ↻
       HStack(spacing: 6) {
         Button(intent: SwitchLargeProviderIntent()) {
-          WidgetSwitcherPill(active: provider, scheme: scheme)
+          WidgetSwitcherPill(
+            active: provider,
+            scheme: scheme,
+            unreadCodex: entry.data.unreadCodexLarge,
+            unreadGemini: entry.data.unreadGeminiLarge)
         }
         .buttonStyle(.plain)
 
@@ -604,8 +646,8 @@ struct LargeMonthWidgetView: View {
 
       // Weekdays
       HStack(spacing: 0) {
-        ForEach(weekdayLabels, id: \.self) { label in
-          Text(label)
+        ForEach(0..<7, id: \.self) { col in
+          Text(grid.weekdayLabels[col])
             .font(.system(size: 11, weight: .medium))
             .foregroundStyle(WidgetPalette.secondary(scheme))
             .frame(maxWidth: .infinity)
@@ -719,14 +761,18 @@ struct LargeMonthWidgetView: View {
       } else {
         HStack(spacing: 8) {
           VStack(alignment: .leading, spacing: 3) {
-            Text(hasNext ? "下次重置 · 北京时间" : "当前无新预告")
+            Text(entry.data.upcomingKicker(for: provider, compact: false))
               .font(.system(size: 11.5, weight: .medium))
-              .foregroundStyle(WidgetPalette.secondary(scheme))
+              .foregroundStyle(
+                entry.data.isCardOnlyHeadline(for: provider)
+                  ? WidgetPalette.cardAccent(scheme)
+                  : WidgetPalette.secondary(scheme))
             Text(entry.data.upcomingTitle(for: provider, compact: false))
               .font(.system(size: hasNext ? 21 : 17, weight: hasNext ? .bold : .semibold))
               .tracking(-0.2)
               .monospacedDigit()
               .lineLimit(1)
+              .minimumScaleFactor(0.76)
               .foregroundStyle(WidgetPalette.primary(scheme))
           }
           Spacer()
@@ -734,6 +780,7 @@ struct LargeMonthWidgetView: View {
             provider: provider,
             monthLabel: entry.data.leafMonth(for: provider),
             dayLabel: entry.data.leafDay(for: provider),
+            isCard: entry.data.isCardOnlyHeadline(for: provider),
             width: 48,
             height: 44)
         }
@@ -754,7 +801,7 @@ struct QuotaSmallWeekWidget: Widget {
       SmallWeekWidgetView(entry: entry)
     }
     .configurationDisplayName("AI 额度重置 · 周历")
-    .description("1×1 小号：点日期看当天记录，点右上角刷新。")
+    .description("1×1 小号：点左上角胶囊切换 Codex/Gemini，点日期看当天记录。")
     .supportedFamilies([.systemSmall])
     .contentMarginsDisabled()
     .containerBackgroundRemovable(true)

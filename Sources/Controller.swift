@@ -270,6 +270,14 @@ final class CalendarController: NSObject, NSApplicationDelegate {
         peekTimer = nil
         panel.orderOut(nil)
       }
+    case .hideWindow:
+      ui.showDesktopWindow = false
+      position.showDesktopWindow = false
+      savePosition()
+      peekTimer?.invalidate()
+      peekTimer = nil
+      panel.orderOut(nil)
+      return
     case .toggle:
       changeSpan()
       return

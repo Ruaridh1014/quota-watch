@@ -115,19 +115,24 @@ struct WidgetMiniLeaf: View {
   let provider: Provider
   let monthLabel: String?
   let dayLabel: String?
+  var isCard = false
   var width: CGFloat = 42
   var height: CGFloat = 40
 
   var body: some View {
     let isGem = provider == .gemini
     let topColors =
-      isGem
-      ? [Color(red: 0.31, green: 0.28, blue: 0.46), Color(red: 0.17, green: 0.15, blue: 0.28)]
-      : [Color(red: 0.25, green: 0.34, blue: 0.46), Color(red: 0.13, green: 0.19, blue: 0.28)]
+      isCard
+      ? [Color(red: 0.64, green: 0.48, blue: 0.18), Color(red: 0.40, green: 0.28, blue: 0.08)]
+      : isGem
+        ? [Color(red: 0.31, green: 0.28, blue: 0.46), Color(red: 0.17, green: 0.15, blue: 0.28)]
+        : [Color(red: 0.25, green: 0.34, blue: 0.46), Color(red: 0.13, green: 0.19, blue: 0.28)]
     let paperColors =
-      isGem
-      ? [Color(red: 0.965, green: 0.97, blue: 0.995), Color(red: 0.885, green: 0.875, blue: 0.95)]
-      : [Color(red: 0.965, green: 0.975, blue: 0.99), Color(red: 0.855, green: 0.892, blue: 0.94)]
+      isCard
+      ? [Color(red: 0.99, green: 0.975, blue: 0.93), Color(red: 0.94, green: 0.885, blue: 0.77)]
+      : isGem
+        ? [Color(red: 0.965, green: 0.97, blue: 0.995), Color(red: 0.885, green: 0.875, blue: 0.95)]
+        : [Color(red: 0.965, green: 0.975, blue: 0.99), Color(red: 0.855, green: 0.892, blue: 0.94)]
     let hasDate = !(dayLabel ?? "").isEmpty
 
     ZStack(alignment: .topLeading) {

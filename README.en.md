@@ -21,9 +21,10 @@ A lightweight native macOS desktop glass widget (SwiftUI + AppKit + Rust core) f
 - **Dual-Provider Switcher**: Top-left `[ Codex | Gemini ]` pill switcher. When the *inactive* provider gets a new announcement, its icon glows and pulses until you switch over; the active provider stays calm.
 - **Week & Month Views**: `273 × 210 pt` compact week view and `273 × 322 pt` expanded month view with a smooth 120Hz top-pinned animation.
 - **Thoughtful Calendar Behavior**:
+  - **Today anchored at slot 2**: Weekday headers rotate automatically so *Today* always sits in the second column from the left (e.g., on Thursday Dec 31: `Wed Thu Fri Sat Sun Mon Tue` → `30 [31] 1 2 3 4 5`) across both the floating app and all calendar widgets.
   - Clicking an adjacent-month gray day in month view highlights it in place without unexpectedly jumping months.
   - Clicking either the **Today** (`今天`) button or today's date cell returns straight to today's home view (next reset headline).
-  - Click **Records** (`记录`) in the top-right to inspect today's reset records.
+  - Click **Records** (`记录`) in the top-right to inspect today's records, or click **`−`** to immediately hide the floating window back to the menu bar.
 - **Liquid Glass Aesthetics**: Uses `NSGlassEffectView` on macOS 26+ (guarded `_variant = 11` glossy bubble lens with a `22%` black tint on macOS 27, falling back cleanly to public `.clear` when unsupported), layered above an `18%` black contrast underlay (`36%` with **Darker Backdrop** enabled). SwiftUI content renders cleanly above the glass layer without refraction distortion.
 - **Color Legend**:
   - **Codex**: glacial blue 6-petal mark = automatic reset, champagne gold 6-petal mark = banked reset card.
@@ -42,14 +43,23 @@ A lightweight native macOS desktop glass widget (SwiftUI + AppKit + Rust core) f
 
 <div align="center">
 <img src="docs/widgets-preview.png" alt="quota-watch 4 native WidgetKit widgets preview" width="100%" />
-<sub>S3 Small Week (default / selected date) · M1 Dual Medium (headline / recent) · M2 Switchable Week Medium · L1 Full Month Large (2×2)</sub>
+<sub>S3 Small Week (on-widget pill + unread dot) · M1 Dual Medium (headline / recent) · M2 Switchable Week Medium · L1 Full Month Large (2×2)</sub>
 </div>
 
 <br>
 
-- **4 Interactive Widgets** (all controls run in-place via `AppIntent` with `openAppWhenRun = false`):
-  - **S3 (`systemSmall` 1×1)**: Tap any day to inspect its reset record; tap `↻` to refresh; configure Codex / Gemini via **Edit Widget**.
-  - **M1 (`systemMedium` 2×1)**: Codex and Gemini side by side; tap either pane to toggle between the next-reset headline and the 2 most recent records.
+### Announcement Scenarios (Banked Reset Card / Future Auto Reset)
+
+<div align="center">
+<img src="docs/scenarios-preview.png" alt="quota-watch banked reset card and 10-day auto reset scenarios" width="100%" />
+<sub>Top: tomorrow's Codex banked reset card (champagne gold theme & mini leaf) · Bottom: 10-day future auto reset (compact slots show <code>1/10 08:00 前</code> with zero truncation)</sub>
+</div>
+
+<br>
+
+- **4 Interactive Widgets** (all controls run in-place via `AppIntent` with `openAppWhenRun = false`; S3 / M2 / L1 all include an on-widget **`[ Codex | Gemini ]`** switcher pill with static unread highlight & dot when the inactive side updates, since WidgetKit forbids infinite flashing animations):
+  - **S3 (`systemSmall` 1×1)**: Tap the top-left pill to switch Codex / Gemini, tap any day to inspect its record, or tap `↻` to refresh.
+  - **M1 (`systemMedium` 2×1)**: Codex and Gemini side by side; tap either pane to toggle between headline and the 2 most recent records; shows a secondary banked-card line when both announcements exist.
   - **M2 (`systemMedium` 2×1)**: Tap the top-left pill to switch Codex / Gemini, tap any day for its record, or tap `↻` to refresh.
   - **L1 (`systemLarge` 2×2)**: Full month calendar with provider toggle, `<`/`>` month navigation, **Today**, refresh, and per-day 2-row history.
 - **Liquid Glass Note**:
@@ -78,7 +88,7 @@ A lightweight native macOS desktop glass widget (SwiftUI + AppKit + Rust core) f
 Requires Apple Silicon macOS with **Rust**, **Cargo**, **Swift 6**, and **macOS SDK 26/27**. No third-party Cargo crates or Swift packages are required.
 
 ```bash
-./test.command    # Run Rust unit tests (6), Swift integration tests (424 assertions), and generate 14 preview PNGs
+./test.command    # Run Rust unit tests (6), Swift integration tests (425 assertions), and generate 14 preview PNGs
 ./build.command   # Build and ad-hoc sign build/AI 额度重置日历.app
 ```
 

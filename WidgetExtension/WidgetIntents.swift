@@ -50,6 +50,17 @@ struct LargeWidgetConfigIntent: WidgetConfigurationIntent {
   var showGeminiLimits: Bool
 }
 
+struct SwitchSmallProviderIntent: AppIntent {
+  static let title: LocalizedStringResource = "切换小号来源"
+  static let openAppWhenRun = false
+
+  func perform() async throws -> some IntentResult {
+    WidgetStore.toggleSmallProvider()
+    WidgetCenter.shared.reloadTimelines(ofKind: "QuotaSmallWeekWidget")
+    return .result()
+  }
+}
+
 struct SwitchWeekProviderIntent: AppIntent {
   static let title: LocalizedStringResource = "切换周历来源"
   static let openAppWhenRun = false

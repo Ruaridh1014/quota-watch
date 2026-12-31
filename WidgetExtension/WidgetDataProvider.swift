@@ -13,6 +13,10 @@ struct WidgetSnapshotData: Sendable {
   let codexUpcomingTitle: String?
   let codexUpcomingMonth: String?
   let codexUpcomingDay: String?
+  let codexCardTitle: String?
+  let codexCardMonth: String?
+  let codexCardDay: String?
+  let codexCardDone: Bool
   let codexLastText: String
   let codexRecent: [String]
   let codexDays: Set<Day>
@@ -29,23 +33,59 @@ struct WidgetSnapshotData: Sendable {
   let geminiDayDetails: [Day: WidgetDayDetail]
   let geminiDayDetailsWithLimits: [Day: WidgetDayDetail]
 
+  let smallProvider: Provider
   let weekProvider: Provider
   let largeProvider: Provider
   let largeMonthOffset: Int
+  let unreadCodexSmall: Bool
+  let unreadGeminiSmall: Bool
+  let unreadCodexWeek: Bool
+  let unreadGeminiWeek: Bool
+  let unreadCodexLarge: Bool
+  let unreadGeminiLarge: Bool
   let selectedSmallDay: Day?
   let selectedWeekDay: Day?
   let selectedLargeDay: Day?
   let dualCodexDetail: Bool
   let dualGeminiDetail: Bool
 
+  func upcomingKicker(for provider: Provider, compact: Bool) -> String {
+    if provider == .codex {
+      if codexUpcomingTitle != nil { return compact ? "下次重置" : "下次重置 · 北京时间" }
+      if codexCardTitle != nil { return codexCardDone ? "重置卡" : (compact ? "重置卡 · 手动" : "重置卡 · 需手动使用") }
+      return compact ? "当前无预告" : "当前无新预告"
+    }
+    return geminiUpcomingTitle != nil ? (compact ? "下次重置" : "下次重置 · 北京时间") : (compact ? "当前无预告" : "当前无新预告")
+  }
+
   func upcomingTitle(for provider: Provider, compact: Bool) -> String {
-    let raw = provider == .codex ? codexUpcomingTitle : geminiUpcomingTitle
-    if let raw { return raw }
+    if provider == .codex {
+      if let raw = codexUpcomingTitle {
+        return compact ? raw.replacingOccurrences(of: "月", with: "/").replacingOccurrences(of: "日", with: "") : raw
+      }
+      if let card = codexCardTitle {
+        return compact ? card.replacingOccurrences(of: "月", with: "/").replacingOccurrences(of: "日", with: "") : card
+      }
+      return compact ? "暂无预告" : noReset
+    }
+    if let raw = geminiUpcomingTitle {
+      return compact ? raw.replacingOccurrences(of: "月", with: "/").replacingOccurrences(of: "日", with: "") : raw
+    }
     return compact ? "暂无预告" : noReset
   }
 
   func hasUpcoming(for provider: Provider) -> Bool {
-    provider == .codex ? codexUpcomingTitle != nil : geminiUpcomingTitle != nil
+    if provider == .codex { return codexUpcomingTitle != nil || codexCardTitle != nil }
+    return geminiUpcomingTitle != nil
+  }
+
+  func isCardOnlyHeadline(for provider: Provider) -> Bool {
+    provider == .codex && codexUpcomingTitle == nil && codexCardTitle != nil
+  }
+
+  func secondaryCardNote() -> String? {
+    guard codexUpcomingTitle != nil, let card = codexCardTitle else { return nil }
+    return "重置卡 · " + card.replacingOccurrences(of: "月", with: "/").replacingOccurrences(of: "日", with: "")
   }
 
   func lastText(for provider: Provider) -> String {
@@ -57,11 +97,13 @@ struct WidgetSnapshotData: Sendable {
   }
 
   func leafMonth(for provider: Provider) -> String? {
-    provider == .codex ? codexUpcomingMonth : geminiUpcomingMonth
+    if provider == .codex { return codexUpcomingMonth ?? codexCardMonth }
+    return geminiUpcomingMonth
   }
 
   func leafDay(for provider: Provider) -> String? {
-    provider == .codex ? codexUpcomingDay : geminiUpcomingDay
+    if provider == .codex { return codexUpcomingDay ?? codexCardDay }
+    return geminiUpcomingDay
   }
 
   func dayDetail(for day: Day, provider: Provider, showGeminiLimits: Bool) -> WidgetDayDetail {
@@ -92,6 +134,16 @@ struct WidgetSnapshotData: Sendable {
       let d = Day(n.eventTime)
       let a = n.dateOnly ? n.start.map(Day.init) ?? d : d
       return a == d ? String(format: "%02d", d.day) : "\(a.day)–\(d.day)"
+    }
+    let cCardDone = cSnap.card?.stage(now) == .done
+    let cCardTitle: String? = cSnap.card.map { $0.stage(now) == .done ? "已发卡 · 需手动" : $0.timing(now) }
+    let cCardMonth: String? = cSnap.card.map { n in
+      let d = Day(n.eventTime)
+      return "\(d.month)月"
+    }
+    let cCardDay: String? = cSnap.card.map { n in
+      let d = Day(n.eventTime)
+      return String(format: "%02d", d.day)
     }
     var cAutoDays = Set<Day>()
     var cCardDays = Set<Day>()
@@ -167,6 +219,10 @@ struct WidgetSnapshotData: Sendable {
       codexUpcomingTitle: cUpcoming,
       codexUpcomingMonth: cMonth,
       codexUpcomingDay: cDay,
+      codexCardTitle: cCardTitle,
+      codexCardMonth: cCardMonth,
+      codexCardDay: cCardDay,
+      codexCardDone: cCardDone,
       codexLastText: cLastShort ?? "等待公告更新",
       codexRecent: cRecent.isEmpty ? ["暂无近期记录"] : cRecent,
       codexDays: cAutoDays,
@@ -181,9 +237,16 @@ struct WidgetSnapshotData: Sendable {
       geminiLimitDays: gLimitDays,
       geminiDayDetails: gDetails,
       geminiDayDetailsWithLimits: gDetailsLimits,
+      smallProvider: state.smallProvider,
       weekProvider: state.weekProvider,
       largeProvider: state.largeProvider,
       largeMonthOffset: state.largeMonthOffset,
+      unreadCodexSmall: state.unreadCodexSmall,
+      unreadGeminiSmall: state.unreadGeminiSmall,
+      unreadCodexWeek: state.unreadCodexWeek,
+      unreadGeminiWeek: state.unreadGeminiWeek,
+      unreadCodexLarge: state.unreadCodexLarge,
+      unreadGeminiLarge: state.unreadGeminiLarge,
       selectedSmallDay: state.selectedSmallDay,
       selectedWeekDay: state.selectedWeekDay,
       selectedLargeDay: state.selectedLargeDay,
@@ -203,6 +266,10 @@ struct WidgetSnapshotData: Sendable {
       codexUpcomingTitle: nil,
       codexUpcomingMonth: nil,
       codexUpcomingDay: nil,
+      codexCardTitle: nil,
+      codexCardMonth: nil,
+      codexCardDay: nil,
+      codexCardDone: false,
       codexLastText: "上次 \(y.month)/\(y.day) 10:00",
       codexRecent: ["\(y.month)/\(y.day) · 10:00 已重置", "\(today.adding(-2).month)/\(today.adding(-2).day) · 08:00 已重置"],
       codexDays: [today.adding(-3), today.adding(-2), y],
@@ -217,9 +284,16 @@ struct WidgetSnapshotData: Sendable {
       geminiLimitDays: [],
       geminiDayDetails: [g: gDet],
       geminiDayDetailsWithLimits: [g: gDet],
+      smallProvider: .codex,
       weekProvider: weekProvider,
       largeProvider: .codex,
       largeMonthOffset: 0,
+      unreadCodexSmall: false,
+      unreadGeminiSmall: false,
+      unreadCodexWeek: false,
+      unreadGeminiWeek: false,
+      unreadCodexLarge: false,
+      unreadGeminiLarge: false,
       selectedSmallDay: nil,
       selectedWeekDay: nil,
       selectedLargeDay: nil,
@@ -229,9 +303,16 @@ struct WidgetSnapshotData: Sendable {
 }
 
 struct WidgetUIState: Sendable {
+  var smallProvider: Provider
   var weekProvider: Provider
   var largeProvider: Provider
   var largeMonthOffset: Int
+  var unreadCodexSmall: Bool
+  var unreadGeminiSmall: Bool
+  var unreadCodexWeek: Bool
+  var unreadGeminiWeek: Bool
+  var unreadCodexLarge: Bool
+  var unreadGeminiLarge: Bool
   var selectedSmallDay: Day?
   var selectedWeekDay: Day?
   var selectedLargeDay: Day?
@@ -240,6 +321,7 @@ struct WidgetUIState: Sendable {
 }
 
 enum WidgetStore {
+  private static let smallProviderKey = "quotaWatch.smallWidget.provider"
   private static let weekProviderKey = "quotaWatch.weekWidget.provider"
   private static let largeProviderKey = "quotaWatch.largeWidget.provider"
   private static let largeMonthOffsetKey = "quotaWatch.largeWidget.monthOffset"
@@ -248,6 +330,20 @@ enum WidgetStore {
   private static let largeDayKey = "quotaWatch.largeWidget.dayKey"
   private static let dualCodexKey = "quotaWatch.dualWidget.codexDetail"
   private static let dualGeminiKey = "quotaWatch.dualWidget.geminiDetail"
+  private static let seenCodexSmallKey = "quotaWatch.seen.codex.small"
+  private static let seenGeminiSmallKey = "quotaWatch.seen.gemini.small"
+  private static let seenCodexWeekKey = "quotaWatch.seen.codex.week"
+  private static let seenGeminiWeekKey = "quotaWatch.seen.gemini.week"
+  private static let seenCodexLargeKey = "quotaWatch.seen.codex.large"
+  private static let seenGeminiLargeKey = "quotaWatch.seen.gemini.large"
+  private static let unreadCodexSmallKey = "quotaWatch.unread.codex.small"
+  private static let unreadGeminiSmallKey = "quotaWatch.unread.gemini.small"
+  private static let unreadCodexWeekKey = "quotaWatch.unread.codex.week"
+  private static let unreadGeminiWeekKey = "quotaWatch.unread.gemini.week"
+  private static let unreadCodexLargeKey = "quotaWatch.unread.codex.large"
+  private static let unreadGeminiLargeKey = "quotaWatch.unread.gemini.large"
+  private static let latestCodexKey = "quotaWatch.latest.codex"
+  private static let latestGeminiKey = "quotaWatch.latest.gemini"
 
   static var storage: Storage {
     let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -255,9 +351,72 @@ enum WidgetStore {
     return Storage(base)
   }
 
+  private static func idTimestamp(_ id: String) -> Int64? {
+    id.split(separator: "|", maxSplits: 1).first.flatMap { Int64($0) }
+  }
+
+  private static func shouldFlagUnread(oldID: String, newID: String) -> Bool {
+    guard newID != oldID else { return false }
+    if let o = idTimestamp(oldID), let n = idTimestamp(newID) {
+      return n >= o
+    }
+    return true
+  }
+
+  private static func syncUnread(codexID: String?, geminiID: String?) {
+    let defaults = UserDefaults.standard
+    let smallProv = Provider(rawValue: defaults.string(forKey: smallProviderKey) ?? "codex") ?? .codex
+    let weekProv = Provider(rawValue: defaults.string(forKey: weekProviderKey) ?? "codex") ?? .codex
+    let largeProv = Provider(rawValue: defaults.string(forKey: largeProviderKey) ?? "codex") ?? .codex
+
+    if let codexID {
+      defaults.set(codexID, forKey: latestCodexKey)
+      for (seenKey, unreadKey, isActive) in [
+        (seenCodexSmallKey, unreadCodexSmallKey, smallProv == .codex),
+        (seenCodexWeekKey, unreadCodexWeekKey, weekProv == .codex),
+        (seenCodexLargeKey, unreadCodexLargeKey, largeProv == .codex),
+      ] {
+        guard let seen = defaults.string(forKey: seenKey) else {
+          defaults.set(codexID, forKey: seenKey)
+          continue
+        }
+        if seen != codexID {
+          if isActive || !shouldFlagUnread(oldID: seen, newID: codexID) {
+            defaults.set(codexID, forKey: seenKey)
+            if isActive { defaults.set(false, forKey: unreadKey) }
+          } else {
+            defaults.set(true, forKey: unreadKey)
+          }
+        }
+      }
+    }
+    if let geminiID {
+      defaults.set(geminiID, forKey: latestGeminiKey)
+      for (seenKey, unreadKey, isActive) in [
+        (seenGeminiSmallKey, unreadGeminiSmallKey, smallProv == .gemini),
+        (seenGeminiWeekKey, unreadGeminiWeekKey, weekProv == .gemini),
+        (seenGeminiLargeKey, unreadGeminiLargeKey, largeProv == .gemini),
+      ] {
+        guard let seen = defaults.string(forKey: seenKey) else {
+          defaults.set(geminiID, forKey: seenKey)
+          continue
+        }
+        if seen != geminiID {
+          if isActive || !shouldFlagUnread(oldID: seen, newID: geminiID) {
+            defaults.set(geminiID, forKey: seenKey)
+            if isActive { defaults.set(false, forKey: unreadKey) }
+          } else {
+            defaults.set(true, forKey: unreadKey)
+          }
+        }
+      }
+    }
+  }
+
   static func readUIState(now: Date = Date()) -> WidgetUIState {
     let defaults = UserDefaults.standard
     let today = Day(now)
+    let sProv = Provider(rawValue: defaults.string(forKey: smallProviderKey) ?? "codex") ?? .codex
     let wProv = Provider(rawValue: defaults.string(forKey: weekProviderKey) ?? "codex") ?? .codex
     let lProv = Provider(rawValue: defaults.string(forKey: largeProviderKey) ?? "codex") ?? .codex
     let monthOffset = max(-24, min(12, defaults.integer(forKey: largeMonthOffsetKey)))
@@ -265,9 +424,16 @@ enum WidgetStore {
     let weekDay = (defaults.object(forKey: weekDayKey) as? Int).flatMap { abs($0 - today.key) <= 7 ? Day(key: $0) : nil }
     let largeDay = (defaults.object(forKey: largeDayKey) as? Int).map { Day(key: $0) }
     return WidgetUIState(
+      smallProvider: sProv,
       weekProvider: wProv,
       largeProvider: lProv,
       largeMonthOffset: monthOffset,
+      unreadCodexSmall: defaults.bool(forKey: unreadCodexSmallKey),
+      unreadGeminiSmall: defaults.bool(forKey: unreadGeminiSmallKey),
+      unreadCodexWeek: defaults.bool(forKey: unreadCodexWeekKey),
+      unreadGeminiWeek: defaults.bool(forKey: unreadGeminiWeekKey),
+      unreadCodexLarge: defaults.bool(forKey: unreadCodexLargeKey),
+      unreadGeminiLarge: defaults.bool(forKey: unreadGeminiLargeKey),
       selectedSmallDay: smallDay,
       selectedWeekDay: weekDay,
       selectedLargeDay: largeDay,
@@ -276,16 +442,47 @@ enum WidgetStore {
   }
 
   @discardableResult
+  static func toggleSmallProvider() -> Provider {
+    let defaults = UserDefaults.standard
+    let next = readUIState().smallProvider.other
+    defaults.set(next.rawValue, forKey: smallProviderKey)
+    if next == .codex {
+      defaults.set(false, forKey: unreadCodexSmallKey)
+      if let id = defaults.string(forKey: latestCodexKey) { defaults.set(id, forKey: seenCodexSmallKey) }
+    } else {
+      defaults.set(false, forKey: unreadGeminiSmallKey)
+      if let id = defaults.string(forKey: latestGeminiKey) { defaults.set(id, forKey: seenGeminiSmallKey) }
+    }
+    return next
+  }
+
+  @discardableResult
   static func toggleWeekProvider() -> Provider {
+    let defaults = UserDefaults.standard
     let next = readUIState().weekProvider.other
-    UserDefaults.standard.set(next.rawValue, forKey: weekProviderKey)
+    defaults.set(next.rawValue, forKey: weekProviderKey)
+    if next == .codex {
+      defaults.set(false, forKey: unreadCodexWeekKey)
+      if let id = defaults.string(forKey: latestCodexKey) { defaults.set(id, forKey: seenCodexWeekKey) }
+    } else {
+      defaults.set(false, forKey: unreadGeminiWeekKey)
+      if let id = defaults.string(forKey: latestGeminiKey) { defaults.set(id, forKey: seenGeminiWeekKey) }
+    }
     return next
   }
 
   @discardableResult
   static func toggleLargeProvider() -> Provider {
+    let defaults = UserDefaults.standard
     let next = readUIState().largeProvider.other
-    UserDefaults.standard.set(next.rawValue, forKey: largeProviderKey)
+    defaults.set(next.rawValue, forKey: largeProviderKey)
+    if next == .codex {
+      defaults.set(false, forKey: unreadCodexLargeKey)
+      if let id = defaults.string(forKey: latestCodexKey) { defaults.set(id, forKey: seenCodexLargeKey) }
+    } else {
+      defaults.set(false, forKey: unreadGeminiLargeKey)
+      if let id = defaults.string(forKey: latestGeminiKey) { defaults.set(id, forKey: seenGeminiLargeKey) }
+    }
     return next
   }
 
@@ -360,6 +557,10 @@ enum WidgetStore {
       gCache.apply(reply, now)
       store.save(gCache, "gemini.json")
     }
+
+    let cSnap = Snapshot(cCache, now)
+    let gSnap = GeminiSnapshot(gCache, now)
+    syncUnread(codexID: cSnap.latestID, geminiID: gSnap.latestID(includeLimits: false))
 
     return WidgetSnapshotData.build(
       codexCache: cCache,
