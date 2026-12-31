@@ -1,0 +1,365 @@
+import AppKit
+import Foundation
+
+var checks = 0
+@MainActor func expect(_ ok: Bool, _ label: String, line: Int = #line) {
+  precondition(ok, "第 \(line) 行检查失败：\(label)")
+  checks += 1
+}
+func day(_ s: String) -> Day { Day(s)! }
+func stamp(_ s: String) -> Date { Beijing.parse(s)! }
+let today = day("2026-12-30")
+let monday = day("2026-12-28")
+let sunday = day("2027-01-03")
+let week = Grid(.main, today, .week)
+let month = Grid(.main, today, .month)
+let six = Grid(.browse(day("2026-11-01")), today, .month)
+let leap = Grid(.browse(day("2024-02-01")), today, .month)
+expect(week.start == monday && week.title == "12/28 – 1/3", "跨年周")
+expect(week.shift(1) == .go(.browse(day("2027-01-06"))), "跨年翻周")
+expect(week.shift(-1) == .go(.browse(day("2026-12-23"))), "上一周")
+expect(Grid(.main, day("2026-03-01"), .week).title == "2/23 – 3/1", "跨月周")
+expect(month.rows == 5 && month.title == "2026年12月", "五行月历")
+expect(month.shift(1) == .go(.browse(day("2027-01-01"))), "跨年翻月")
+expect(month.shift(-1) == .go(.browse(six.anchor)), "上一月")
+expect(month.day(0) == day("2026-11-30"), "月初相邻日期")
+expect(month.day(34) == sunday, "月末相邻日期")
+expect(six.rows == 6 && six.day(35) == day("2026-11-30"), "第六行")
+expect(leap.day(31) == day("2024-02-29"), "闰年")
+expect(Day("2025-02-29") == nil, "非法日期")
+expect(Grid(.main, day("2021-02-01"), .month).rows == 5, "最少五行")
+for grid in [week, month, six, leap] {
+  for row in 0..<grid.rows {
+    for col in 0..<7 {
+      let index = row * 7 + col
+      expect(grid.day(index) == grid.start.adding(index), "日期顺序")
+      expect((24...32).contains(grid.top(row + 1) - grid.top(row)), "日期按钮高度")
+    }
+  }
+  expect(grid.day(-1) == nil && grid.day(grid.rows * 7) == nil, "边界")
+}
+var ui = ScreenState()
+expect(ui.span.height == 210 && ui.page == .main && !ui.startup && !ui.deeper, "首次启动")
+for span: Span in [.week, .month] {
+  ui.span = span
+  ui.page = .main
+  expect(
+    !ui.canDrag(x: 30, fromTop: 18) && ui.canDrag(x: 115, fromTop: 18)
+      && !ui.canDrag(x: 196, fromTop: 21) && !ui.canDrag(x: 247, fromTop: 21), "标题拖动不拦截双家切换和按钮")
+  ui.navigate(.history(sunday))
+  expect(
+    !ui.canDrag(x: 27, fromTop: 18) && ui.canDrag(x: 125, fromTop: 18)
+      && !ui.canDrag(x: 240, fromTop: 18) && ui.showsSwitcher, "日期记录页保留双家切换")
+  expect(ui.page.back == .browse(sunday), "返回保留选中日期")
+  let grid = Grid(ui.page, today, span)
+  expect((0..<grid.rows * 7).compactMap(grid.day).contains(sunday), "切换保留选中日期")
+  ui.navigate(.exit)
+  expect(ui.page.back == .settings, "退出页返回设置")
+  ui.locked = true
+  expect(!ui.canDrag(x: 111, fromTop: 11), "锁定")
+  ui.locked = false
+}
+expect(Set(ScreenState.menu.map { $0.0 }).count == 7, "七个独立设置项")
+var navUI = ScreenState()
+navUI.span = .month
+navUI.navigate(.main)
+navUI.selectDay(day("2027-01-01"), today: today)
+let keptDec = Grid(navUI.page, today, navUI.span, viewAnchor: navUI.viewAnchor)
+expect(keptDec.title == "2026年12月" && navUI.page == .history(day("2027-01-01")), "月历点灰色跨月日期不跳月")
+expect(keptDec.shift(1) == .go(.browse(day("2027-01-01"))), "选中跨月日期后翻月不跳过一月")
+navUI.selectDay(day("2027-01-01"), today: today)
+expect(navUI.page == .browse(day("2026-12-01")) && navUI.viewAnchor == day("2026-12-01"), "取消选中停留在当前月")
+navUI.selectDay(day("2026-11-30"), today: today)
+let keptDecNov = Grid(navUI.page, today, navUI.span, viewAnchor: navUI.viewAnchor)
+expect(keptDecNov.title == "2026年12月" && keptDecNov.rows == 5, "点左上角上月日期不跳回上月")
+let collapseWeek = Grid(navUI.page, today, .week, viewAnchor: navUI.viewAnchor)
+expect((0..<7).compactMap(collapseWeek.day).contains(day("2026-11-30")), "收起到周视图保留所选跨月日期")
+navUI.navigate(.main)
+expect(navUI.viewAnchor == nil, "回今天清空月历锚点")
+navUI.selectDay(day("2026-12-29"), today: today)
+expect(navUI.page == .history(day("2026-12-29")), "点击非今天日期查看记录")
+navUI.selectDay(today, today: today)
+expect(navUI.page == .main && navUI.viewAnchor == nil, "点击日历里的今天与今天按钮一致回到首页")
+navUI.navigate(.browse(day("2027-01-01")))
+navUI.selectDay(today, today: today)
+expect(
+  navUI.page == .main && navUI.viewAnchor == nil
+    && Grid(navUI.page, today, navUI.span, viewAnchor: navUI.viewAnchor).title == "2026年12月",
+  "在次月点击灰色今天也回到当月首页")
+navUI.navigate(.history(today))
+navUI.selectDay(today, today: today)
+expect(navUI.page == .main, "从记录页点击今天回到首页")
+let file = try Data(contentsOf: URL(fileURLWithPath: "Tests/example.html"))
+let sample = Feed.parse(file)!
+let page = String(decoding: file, as: UTF8.self)
+let night = stamp("2026-12-27T21:00:00+08:00")
+let cutoff = stamp("2026-12-28T08:00:00+08:00")
+var cache = Cache(feed: sample)
+expect(sample.events.count == 3 && sample.delayed, "解析公开数据")
+expect(sample.events[0].status == .announced && sample.events[1].status == .confirmed, "同帖多轮")
+expect(sample.events[2].kind == .card && sample.events[0].end == cutoff, "卡片和时区")
+expect(Snapshot(cache, night).headline == "明天 08:00 前", "明天")
+expect(Snapshot(cache, cutoff - 1).headline == "今天 08:00 前", "截止前")
+expect(
+  Snapshot(cache, cutoff).headline == noReset && Snapshot(Cache(), night).headline == noReset, "无预告"
+)
+expect(Snapshot(cache, cutoff).days[monday]?.auto?.history(cutoff) == "08:00   已重置", "历史到期保留时间")
+expect(Snapshot(cache, cutoff).days[today] == nil, "空日期")
+expect(
+  Snapshot(cache, cutoff - 1).wake == cutoff && Snapshot(cache, cutoff).wake == cutoff + 900, "定时器")
+expect(Beijing.next(sunday.midnight - 1) == sunday.midnight, "午夜")
+expect(
+  Beijing.due(night, last: night - 86400) && Beijing.due(night, last: night + 301), "休眠或系统时钟变动后补查")
+expect(!Beijing.due(night + 200, last: night), "同一刻钟不重试")
+var last = night
+var polls = 0
+for minute in 1...1440 {
+  let date = night + TimeInterval(60 * minute)
+  if Beijing.due(date, last: last) {
+    polls += 1
+    last = date
+  }
+}
+expect(polls == 96, "全天 96 次")
+var broad = sample.events[0]
+broad.start = stamp("2026-12-29T16:00:00+08:00")
+broad.end = stamp("2026-12-30T16:00:00+08:00")
+broad.published = stamp("2026-12-29T08:58:05+08:00")
+broad.deadline = false
+broad.dayOnly = true
+let actual = stamp("2026-12-30T10:00:00+08:00")
+expect(broad.timing(actual) == "12月29日–30日", "纯日期")
+var legacy = broad
+legacy.dayOnly = nil
+expect(legacy.dateOnly && legacy.timing(actual) == "12月29日–30日", "缺精度的整天")
+legacy.dayOnly = false
+expect(legacy.timing(actual) == "昨天 16:00 至 今天 16:00", "有时刻的区间")
+expect(legacy.history(broad.end!) == "16:00   已重置", "区间结束保留时间")
+var update = sample.events[0]
+update.end = actual
+update.published = actual - 1200
+update.status = .unconfirmed
+let precise = Cache(feed: Feed(events: [update, broad], delayed: false))
+expect(Snapshot(precise, actual - 1).headline == "今天 10:00 前", "精确更新")
+expect(Snapshot(precise, actual).headline == noReset, "旧预告不得复现")
+expect(Snapshot(precise, actual).days[today]?.auto?.history(actual) == "10:00   已重置", "同日多条保留时间")
+update.approximate = true
+update.deadline = false
+update.start = update.end
+update.end = nil
+expect(update.timing(actual - 1) == "约 今天 10:00 起", "约和起")
+update.start = nil
+expect(update.history(actual) == "已重置", "无时刻历史归档")
+var undatedAnnounced = update
+undatedAnnounced.status = .announced
+undatedAnnounced.published = day("2026-12-31").midnight + 3600
+undatedAnnounced.start = nil
+undatedAnnounced.end = nil
+let undatedSnap = Snapshot(Cache(feed: Feed(events: [undatedAnnounced], delayed: false)), day("2026-12-31").midnight + 7200)
+expect(undatedSnap.days[day("2026-12-31")] == nil && undatedSnap.headline == noReset, "未定时自动重置预告不画幽灵蓝点")
+var card = sample.events[0]
+card.kind = .card
+card.end = night + 3600
+let both = Cache(feed: Feed(events: [card] + sample.events, delayed: false))
+expect(Snapshot(both, night).card?.timing(night) == "今天 22:00 前", "发卡预告")
+expect(Snapshot(both, night + 3600).card?.history(night + 3600) == "22:00   已发卡", "已发卡")
+expect(Snapshot(both, night + 3600).headline == "明天 08:00 前", "自动预告不受发卡影响")
+expect(Snapshot(both, monday.midnight).card == nil, "次日移除已发卡")
+card.end = nil
+expect(card.history(night) == "发卡预告", "无时刻发卡")
+let plain = page.replacingOccurrences(
+  of: #""timeKind":"deadline","expectedEnd":"2026-12-28T00:00:00Z""#,
+  with: #""timeKind":"day","expectedStart":"2027-01-01""#)
+let bare = Cache(feed: Feed.parse(Data(plain.utf8)))
+let jan2 = day("2027-01-02").midnight
+expect(Snapshot(bare, jan2 - 1).headline == "1月1日", "整天预告")
+expect(Snapshot(bare, jan2).headline == noReset, "整天预告到期")
+expect(Feed.parse(Data("<html/>".utf8)) == nil, "缺少数据")
+expect(
+  Feed.parse(Data(page.replacingOccurrences(of: "T00:00:00Z", with: "T00:00:00").utf8)) == nil,
+  "缺少时区")
+let removed = page.replacingOccurrences(of: #""state":"announced""#, with: #""state":"withdrawn""#)
+expect(Feed.parse(Data(removed.utf8))?.events.count == 2, "已撤回")
+let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+let store = Storage(temp)
+defer { try? FileManager.default.removeItem(at: temp) }
+cache.apply(.page(sample, "\"tag\""), night)
+expect(
+  cache.cooldown(night) == 5 && cache.cooldown(night + 299) == 1
+    && cache.cooldown(night + 300) == 0, "刷新冷却")
+cache.apply(.failed("连接失败"), night + 600)
+expect(cache.success == night && cache.attempt == night + 600 && cache.error != nil, "断网")
+expect(store.save(cache, "state.json"), "缓存写入")
+var reloaded = store.load()
+expect(reloaded.feed?.events == sample.events && reloaded.success == night, "重启读取")
+expect(Snapshot(reloaded, night + 600).headline == "明天 08:00 前", "离线显示")
+reloaded.apply(.same, night + 1200)
+expect(reloaded.error == nil && reloaded.success == night + 1200, "304")
+let encoded = try JSONEncoder().encode(reloaded)
+expect(!String(decoding: encoded, as: UTF8.self).contains("sourceUrl"), "最小缓存")
+let position = Position(x: 1791, top: 1370, locked: true)
+expect(store.save(position, "position.json"), "位置保存")
+let saved: Position? = store.read("position.json")
+expect(saved?.locked == true && saved?.x == 1791, "位置恢复")
+expect(
+  position.frame(in: CGRect(x: -1600, y: 0, width: 1600, height: 900), height: 210).origin
+    == CGPoint(x: -273, y: 690), "拔出显示器")
+let screen = CGRect(x: 0, y: 0, width: 1920, height: 1080)
+expect(
+  Position().frame(in: screen, height: 210) == CGRect(x: 1623, y: 848, width: 273, height: 210),
+  "恢复主屏")
+try Data("{}".utf8).write(to: temp.appendingPathComponent("state.json"))
+expect(store.load().attempt == nil, "无效缓存")
+expect(
+  PublicRequest.safe("W/\"abc\"") != nil && PublicRequest.safe("\"bad\"\r\nCookie: x") == nil, "请求头"
+)
+let config = PublicRequest.config()
+expect(
+  config.httpCookieStorage == nil && !config.httpShouldSetCookies
+    && config.urlCredentialStorage == nil && config.urlCache == nil, "禁用会话")
+let request = PublicRequest.request(nil)
+expect(
+  request.url?.absoluteString == "https://whenreset.cn/zh/" && !request.httpShouldHandleCookies
+    && request.httpMethod == "GET", "唯一来源")
+expect(
+  request.value(forHTTPHeaderField: "Authorization") == nil
+    && request.value(forHTTPHeaderField: "Cookie") == nil, "匿名")
+let grSample = Data(
+  #"<html><script type="application/json" id="gr-data">{"updated":"2026-12-31","resets":[{"date":"2026-12-28","iso":"2026-12-28T21:11:06Z","title":"Resetting Gemini","scope":"Neon; Gemini","author":"@_mohansolo","kind":"reset"},{"date":"2026-11-25","iso":"2026-11-25T17:24:07Z","title":"Cache raised","scope":"Neon","author":"@_mohansolo","kind":"limit"}]}</script></html>"#.utf8)
+let grFeed = GeminiFeed.parse(grSample)!
+expect(grFeed.events.count == 2 && grFeed.events[0].kind == .reset && grFeed.events[1].kind == .limit, "解析 Gemini 公开公告")
+expect(grFeed.events[0].shortScope == "Neon" && Day(grFeed.events[0].published) == day("2026-12-29"), "Gemini 北京时间归档日")
+expect(GeminiFeed.parse(Data("<html/>".utf8)) == nil, "Gemini 缺少数据")
+var gCache = GeminiCache()
+gCache.apply(.page(grFeed, "\"g1\""), night)
+let gSnap = GeminiSnapshot(gCache, cutoff)
+expect(gSnap.latestReset == nil && gSnap.latestLimit != nil, "Gemini 历史重置不误选未来公告")
+expect(gSnap.upcomingReset?.id == grFeed.events[0].id, "Gemini 未来预告")
+expect(gSnap.wake == Beijing.next(cutoff), "Gemini 远期预告按 15 分钟唤醒")
+let soonSnap = GeminiSnapshot(gCache, grFeed.events[0].published - 60)
+expect(soonSnap.wake == grFeed.events[0].published, "Gemini 近期预告精准纳入唤醒时间")
+expect(grFeed.events[0].historyValue(now: cutoff) == "05:11   待重置", "Gemini 未来事件不误标已重置")
+expect(grFeed.events[0].historyValue(now: day("2026-12-30").midnight) == "05:11   已重置", "Gemini 历史事件标已重置")
+expect(GeminiSnapshot(gCache, day("2026-12-30").midnight).latestReset?.timeLabel == "12月29日 05:11", "Gemini 快照")
+expect(GeminiSnapshot(gCache, day("2026-12-30").midnight).upcomingReset == nil, "Gemini 历史公告不当作下次预告")
+expect(gSnap.latestID(includeLimits: false) == grFeed.events[0].id, "Gemini 消息指纹")
+expect(store.save(gCache, "gemini.json") && store.loadGemini().feed?.events.count == 2, "Gemini 独立缓存")
+var unsortedGemini = gCache
+unsortedGemini.feed?.events.reverse()
+expect(store.save(unsortedGemini, "gemini_unsorted.json"), "保存未排序 Gemini 缓存")
+let badStore = Storage(temp)
+try Data(contentsOf: temp.appendingPathComponent("gemini_unsorted.json")).write(to: temp.appendingPathComponent("gemini.json"))
+expect(badStore.loadGemini().feed?.events.first?.id == grFeed.events[0].id, "Gemini 重启读取重排序")
+let gReq = PublicRequest.request(nil, endpoint: PublicRequest.geminiEndpoint)
+expect(
+  gReq.url?.absoluteString == "https://www.geminireset.net/" && !gReq.httpShouldHandleCookies
+    && gReq.value(forHTTPHeaderField: "Cookie") == nil, "Gemini 匿名直连")
+expect(Span.width == 273 && Span.week.height == 210 && Span.month.height == 322, "新版窗口尺寸")
+var docked = Position(x: 2150, top: 1406, locked: false)
+let main = CGRect(x: 0, y: 0, width: 2560, height: 1410)
+docked.adoptCompactWidth(on: main)
+expect(docked.x == 2267 && docked.top == 1406, "保留旧版右侧间距")
+docked.adoptCompactWidth(on: main)
+expect(docked.x == 2267, "多次启动不漂移")
+var fixed = Position(x: 2150, top: 1406, locked: true)
+fixed.adoptCompactWidth(on: main)
+expect(fixed.x == 2150 && fixed.locked, "锁定位置不变")
+let old = try JSONDecoder().decode(
+  Position.self, from: Data(#"{"x":42,"top":1215,"locked":false,"savedWidth":273}"#.utf8))
+expect(old.x == 42 && old.top == 1215 && old.deeper == nil, "兼容旧版位置设置")
+var adjusted = old
+adjusted.deeper = true
+expect(store.save(adjusted, "contrast.json"), "保存背景偏好")
+let recovered: Position? = store.read("contrast.json")
+expect(recovered?.deeper == true && recovered?.x == old.x, "加深背景重启后保持")
+let record = SummaryLine(auto: true, day: monday, data: Snapshot(cache, cutoff))
+expect(record.title == "自动重置" && record.value == "08:00   已重置", "SwiftUI 记录")
+let vm = CalendarModel(ui, Snapshot(cache, night))
+let scene = CalendarRoot(model: vm)
+expect(scene.pageTitle == "退出日历", "退出标题")
+ui.navigate(.main)
+vm.render(ui, Snapshot(cache, night))
+expect(scene.ui.isHome && scene.grid.title == "2026年12月", "状态绑定")
+let surface = vm.makeSurface()
+if #available(macOS 26.0, *) {
+  let actual = surface.glass as! NSGlassEffectView
+  surface.apply(
+    deeper: false, reduceTransparency: false, increaseContrast: false, reduceMotion: false)
+  func currentShade() -> CGFloat { surface.dimming?.layer?.backgroundColor?.alpha ?? -1 }
+  let originalHost = surface.host
+  expect(
+    CalendarGlass.corner == 27 && CalendarGlass.tintAlpha == 0.22
+      && CalendarGlass.normalShade == 0.18 && CalendarGlass.extraShade == 0.36
+      && CalendarGlass.clearVariant == 11, "泡泡高透玻璃参数")
+  surface.apply(
+    deeper: false, reduceTransparency: false, increaseContrast: false, reduceMotion: false)
+  expect(
+    surface.subviews.count == 3 && surface.subviews.first === surface.dimming
+      && surface.subviews[1] === actual && surface.subviews.last === originalHost
+      && !surface.isOpaque,
+    "默认轻量衬底位于泡泡玻璃下方")
+  expect(abs(currentShade() - CalendarGlass.normalShade) < 0.001, "默认衬底强度")
+  expect(
+    actual.appearance?.name == .darkAqua && originalHost.appearance?.name == .darkAqua,
+    "玻璃与文字统一使用深色外观")
+  expect(actual.alphaValue == 1 && originalHost.alphaValue == 1, "玻璃和前景均保持 100% 不透明度")
+  expect(
+    abs((actual.tintColor?.alphaComponent ?? -1) - CalendarGlass.tintAlpha) < 0.001
+      && surface.host.isOpaque == false, "轻量暗色 tintColor 且前景无底色")
+  expect(actual.cornerRadius == 27, "圆角")
+  expect(actual.contentView == nil && actual.layer?.mask == nil, "前景独立于光学透镜上方")
+  if let v = CalendarGlass.currentVariant(of: actual) {
+    expect(v == CalendarGlass.clearVariant, "泡泡高透变体")
+  } else {
+    expect(actual.style == .clear, "公开透明材质回退")
+  }
+  surface.setFrameSize(CGSize(width: Span.width, height: Span.week.height))
+  expect(surface.bounds == actual.frame && surface.dimming?.frame == surface.bounds, "收起时玻璃与衬底跟随容器")
+  surface.setFrameSize(CGSize(width: Span.width, height: Span.month.height))
+  expect(
+    surface.bounds == actual.frame && surface.dimming?.frame == surface.bounds
+      && surface.host.frame == surface.bounds, "展开时玻璃、衬底与前景同步")
+  if #available(macOS 27.0, *) { expect(actual.effectIsInteractive, "原生交互反馈") }
+  surface.apply(
+    deeper: true, reduceTransparency: false, increaseContrast: false, reduceMotion: false)
+  expect(surface.subviews.count == 3 && surface.subviews.first === surface.dimming, "加深仅在玻璃下方")
+  expect(abs(currentShade() - CalendarGlass.extraShade) < 0.001, "加深衬底强度")
+  expect(surface.dimming?.layer?.cornerRadius == 27 && surface.dimming?.layer?.cornerCurve == .continuous, "衬底圆角对齐")
+  expect(surface.host === originalHost, "切换时复用宿主")
+  expect(actual.appearance?.name == .darkAqua, "加深保持深色外观")
+  if let v = CalendarGlass.currentVariant(of: actual) {
+    expect(v == CalendarGlass.clearVariant, "加深保持泡泡高透变体")
+  }
+  surface.apply(deeper: true, reduceTransparency: true, increaseContrast: false, reduceMotion: true)
+  expect(
+    actual.style == .regular && surface.dimming?.layer?.backgroundColor?.alpha == 1
+      && actual.alphaValue == 1 && actual.tintColor == nil, "减少透明度")
+  if let v = CalendarGlass.currentVariant(of: actual) {
+    expect(v == CalendarGlass.regularVariant, "辅助模式切回常规变体")
+  }
+  expect(actual.appearance == nil && originalHost.appearance == nil, "不透明面板跟随系统外观")
+  if #available(macOS 27.0, *) { expect(!actual.effectIsInteractive, "减弱动态效果") }
+  surface.apply(
+    deeper: true, reduceTransparency: false, increaseContrast: true, reduceMotion: false)
+  expect(
+    actual.style == .regular && surface.dimming == nil && actual.appearance == nil
+      && actual.alphaValue == 1 && actual.tintColor == nil, "增强对比度优先使用系统外观")
+  surface.apply(
+    deeper: false, reduceTransparency: false, increaseContrast: false, reduceMotion: false)
+  expect(
+    abs(currentShade() - CalendarGlass.normalShade) < 0.001 && actual.appearance?.name == .darkAqua
+      && actual.alphaValue == 1
+      && abs((actual.tintColor?.alphaComponent ?? -1) - CalendarGlass.tintAlpha) < 0.001,
+    "退出辅助模式后自动恢复泡泡轻暗玻璃")
+  if let v = CalendarGlass.currentVariant(of: actual) {
+    expect(v == CalendarGlass.clearVariant, "恢复泡泡高透变体")
+  } else {
+    expect(actual.style == .clear, "公开透明材质恢复")
+  }
+  expect(surface.subviews.count == 3 && surface.subviews.last === originalHost, "恢复后无多余图层")
+}
+expect(surface.frame.size == CGSize(width: 273, height: 322), "月历面板")
+let container = vm.makeContainer()
+expect(container.isFlipped && container.subviews.first is CalendarSurface, "顶部锚定容器")
+try drawScenes(URL(fileURLWithPath: "build/Previews"), sample)
+print("通过 \(checks) 项断言，生成 14 张 SwiftUI 排版样图。")

@@ -1,0 +1,14 @@
+# Build outputs & caches
+build/
+.build/
+*.app
+*.dSYM
+
+# macOS metadata
+.DS_Store
+._*
+
+# Editor temp files
+*.swp
+*.swo
+*~
