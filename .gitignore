@@ -2,7 +2,17 @@
 build/
 .build/
 *.app
+*.appex
 *.dSYM
+
+# Xcode user state & signing artifacts
+xcuserdata/
+*.xcuserstate
+*.mobileprovision
+*.provisionprofile
+*.cer
+*.p12
+renew-widgets.command
 
 # macOS metadata
 .DS_Store

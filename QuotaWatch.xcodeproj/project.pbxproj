@@ -1,0 +1,558 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXAggregateTarget section */
+		4077CC29C7243BDC191D1097 /* RustCore */ = {
+			isa = PBXAggregateTarget;
+			buildConfigurationList = 4DDB73E115DFA72EAFF72BA1;
+			buildPhases = (
+				B4FD15CE317BDE25AD86E22B,
+			);
+			dependencies = (
+			);
+			name = RustCore;
+			productName = RustCore;
+		};
+/* End PBXAggregateTarget section */
+
+/* Begin PBXBuildFile section */
+		66EB8B56AC9C8AD4E7598C13 = {isa = PBXBuildFile; fileRef = 92913BE417B555866A61CCB9; };
+		D745A003B9A871CEB1C50362 = {isa = PBXBuildFile; fileRef = ED196E9B3108F6F1FE197307; };
+		6902E64180446A1EB0F3E01A = {isa = PBXBuildFile; fileRef = 5129BF85519B54BD1C683873; };
+		61D83FD723C4944EA38A92BD = {isa = PBXBuildFile; fileRef = 896CFDD8ACF9E9D0414186A1; };
+		C7B8D3F16F829C7B8575EE88 = {isa = PBXBuildFile; fileRef = D602895C38AEAD2BCBB01202; };
+		1DADA7560038BCEDD3E4A2D7 = {isa = PBXBuildFile; fileRef = 74EB11CEA44EABB7BFEB517D; };
+		9CAA92076B9F30F89837D128 = {isa = PBXBuildFile; fileRef = F1ABCE1F9B875F92FA38C843; };
+		1E745BEC79F58DBF19627EF1 = {isa = PBXBuildFile; fileRef = 0C1B64C238AAA3EB7E07E09C; };
+		DA36ED32632B12FEA2806B25 = {isa = PBXBuildFile; fileRef = 49DB0ECB92A82447CECE2370; };
+		FDA2EE3D216847955960BD23 = {isa = PBXBuildFile; fileRef = 7FCDFC1CD4F418892CF6E946; };
+		5AD7099B212B9F96D7FFD15F = {isa = PBXBuildFile; fileRef = 92913BE417B555866A61CCB9; };
+		F72D21B3B3688B516909AEFF = {isa = PBXBuildFile; fileRef = ED196E9B3108F6F1FE197307; };
+		337E7A3ABE98B66E95D6A71F = {isa = PBXBuildFile; fileRef = 5129BF85519B54BD1C683873; };
+		B0B14E588EC6B31C50CB07E4 = {isa = PBXBuildFile; fileRef = AD6BD53FCBE3F5D85A89768A; };
+		F2FAD92D8A12770C59F41A1A = {isa = PBXBuildFile; fileRef = A142DBFE58340EA479486A6A; };
+		8E4D763CD1332A1330C64272 = {isa = PBXBuildFile; fileRef = E499B13B578C2903C338FABB; };
+		A7A736F49A1045D004BC0B03 = {isa = PBXBuildFile; fileRef = 733067144315FD6C39A0DA1A; };
+		B013752044130964886FCD99 = {isa = PBXBuildFile; fileRef = 8E6385F7EC61F6CEF3FD773E; };
+		3B03DE17D4CEDD723EF0D5E5 = {isa = PBXBuildFile; fileRef = 5439BFB0D3C4BADE7D1F31BB; };
+		E9C807D4A119375168A46343 = {isa = PBXBuildFile; fileRef = FE6401B7252FE49E6F32815C; };
+		9EFD08D280DF4CC9E25F2A9A = {isa = PBXBuildFile; fileRef = FC6A432EC38820321BD94EBC; };
+		3A733953873F8038C53D495C = {isa = PBXBuildFile; fileRef = ADDEE1247A00AC6D06D0DE41; };
+		2A14FCC6C8DF81D6F1EBC7C8 = {isa = PBXBuildFile; fileRef = 9B38B1C8621BCA146EC56125; settings = { ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		B6E54ADC098B5B2AB6509DE3 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 571F5F5E1A5D0A4ED101E877;
+			proxyType = 1;
+			remoteGlobalIDString = 4077CC29C7243BDC191D1097;
+			remoteInfo = RustCore;
+		};
+		01EAD438F0F1022464A48303 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 571F5F5E1A5D0A4ED101E877;
+			proxyType = 1;
+			remoteGlobalIDString = 4077CC29C7243BDC191D1097;
+			remoteInfo = RustCore;
+		};
+		67AB0308E57458176624CBAB = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 571F5F5E1A5D0A4ED101E877;
+			proxyType = 1;
+			remoteGlobalIDString = 23EDD754F0F176E5BB744D78;
+			remoteInfo = QuotaWatchWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A2BE6BE1F96C315A527233B7 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				2A14FCC6C8DF81D6F1EBC7C8,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		92913BE417B555866A61CCB9 /* Clock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Clock.swift; path = Sources/Clock.swift; sourceTree = "<group>"; };
+		ED196E9B3108F6F1FE197307 /* Notices.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Notices.swift; path = Sources/Notices.swift; sourceTree = "<group>"; };
+		5129BF85519B54BD1C683873 /* Storage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Storage.swift; path = Sources/Storage.swift; sourceTree = "<group>"; };
+		896CFDD8ACF9E9D0414186A1 /* BrandMarks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BrandMarks.swift; path = Sources/BrandMarks.swift; sourceTree = "<group>"; };
+		D602895C38AEAD2BCBB01202 /* Canvas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Canvas.swift; path = Sources/Canvas.swift; sourceTree = "<group>"; };
+		74EB11CEA44EABB7BFEB517D /* Controller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Controller.swift; path = Sources/Controller.swift; sourceTree = "<group>"; };
+		F1ABCE1F9B875F92FA38C843 /* Panels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Panels.swift; path = Sources/Panels.swift; sourceTree = "<group>"; };
+		0C1B64C238AAA3EB7E07E09C /* Renderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Renderer.swift; path = Sources/Renderer.swift; sourceTree = "<group>"; };
+		49DB0ECB92A82447CECE2370 /* Widget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = Widget.swift; path = Sources/Widget.swift; sourceTree = "<group>"; };
+		7FCDFC1CD4F418892CF6E946 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = main.swift; path = Sources/main.swift; sourceTree = "<group>"; };
+		AD6BD53FCBE3F5D85A89768A /* WidgetPaletteAndMarks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WidgetPaletteAndMarks.swift; path = WidgetExtension/WidgetPaletteAndMarks.swift; sourceTree = "<group>"; };
+		A142DBFE58340EA479486A6A /* WidgetDataProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WidgetDataProvider.swift; path = WidgetExtension/WidgetDataProvider.swift; sourceTree = "<group>"; };
+		E499B13B578C2903C338FABB /* WidgetIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = WidgetIntents.swift; path = WidgetExtension/WidgetIntents.swift; sourceTree = "<group>"; };
+		733067144315FD6C39A0DA1A /* QuotaWatchWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = QuotaWatchWidgets.swift; path = WidgetExtension/QuotaWatchWidgets.swift; sourceTree = "<group>"; };
+		8E6385F7EC61F6CEF3FD773E /* Calendar.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; name = Calendar.icns; path = Resources/Calendar.icns; sourceTree = "<group>"; };
+		5439BFB0D3C4BADE7D1F31BB /* Calendar.ico */ = {isa = PBXFileReference; lastKnownFileType = image.ico; name = Calendar.ico; path = Resources/Calendar.ico; sourceTree = "<group>"; };
+		0F0932222A709CE601116D3A /* Calendar.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = Calendar.h; path = Core/Calendar.h; sourceTree = "<group>"; };
+		97C005F4350A6E59D234619D /* App-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "App-Info.plist"; path = "WidgetExtension/App-Info.plist"; sourceTree = "<group>"; };
+		0E111C8526E1317B9B2D9F75 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = WidgetExtension/Info.plist; sourceTree = "<group>"; };
+		0D3375A13EBC1163AF971CFC /* QuotaWatchWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; name = QuotaWatchWidget.entitlements; path = WidgetExtension/QuotaWatchWidget.entitlements; sourceTree = "<group>"; };
+		D42A355A9624F20971F73DDD /* QuotaWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "AI 额度重置日历.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		9B38B1C8621BCA146EC56125 /* QuotaWatchWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = QuotaWatchWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		FE6401B7252FE49E6F32815C /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
+		FC6A432EC38820321BD94EBC /* AppIntents.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppIntents.framework; path = System/Library/Frameworks/AppIntents.framework; sourceTree = SDKROOT; };
+		ADDEE1247A00AC6D06D0DE41 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A1BA08F4C3768ABAED2649C6 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9A018ACEF53A14FAF2CEE589 = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E9C807D4A119375168A46343,
+				9EFD08D280DF4CC9E25F2A9A,
+				3A733953873F8038C53D495C,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		F5EE22E037254FEFB9066C48 = {
+			isa = PBXGroup;
+			children = (
+				180D91CD2C1B868CC8F5A1F3,
+				39E3F3EDFF51DC6FA1EECCD4,
+				7BD932D27236965354C495A8,
+				6732AB6601345D9AA295F7F1,
+				E1836AA2009859F32416D875,
+				E8527D65A250668A01400BF1,
+			);
+			sourceTree = "<group>";
+		};
+		180D91CD2C1B868CC8F5A1F3 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				0F0932222A709CE601116D3A,
+			);
+			name = Core;
+			sourceTree = "<group>";
+		};
+		39E3F3EDFF51DC6FA1EECCD4 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				92913BE417B555866A61CCB9,
+				ED196E9B3108F6F1FE197307,
+				5129BF85519B54BD1C683873,
+				896CFDD8ACF9E9D0414186A1,
+				D602895C38AEAD2BCBB01202,
+				74EB11CEA44EABB7BFEB517D,
+				F1ABCE1F9B875F92FA38C843,
+				0C1B64C238AAA3EB7E07E09C,
+				49DB0ECB92A82447CECE2370,
+				7FCDFC1CD4F418892CF6E946,
+			);
+			name = Sources;
+			sourceTree = "<group>";
+		};
+		7BD932D27236965354C495A8 /* WidgetExtension */ = {
+			isa = PBXGroup;
+			children = (
+				AD6BD53FCBE3F5D85A89768A,
+				A142DBFE58340EA479486A6A,
+				E499B13B578C2903C338FABB,
+				733067144315FD6C39A0DA1A,
+				97C005F4350A6E59D234619D,
+				0E111C8526E1317B9B2D9F75,
+				0D3375A13EBC1163AF971CFC,
+			);
+			name = WidgetExtension;
+			sourceTree = "<group>";
+		};
+		6732AB6601345D9AA295F7F1 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				8E6385F7EC61F6CEF3FD773E,
+				5439BFB0D3C4BADE7D1F31BB,
+			);
+			name = Resources;
+			sourceTree = "<group>";
+		};
+		E1836AA2009859F32416D875 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				FE6401B7252FE49E6F32815C,
+				FC6A432EC38820321BD94EBC,
+				ADDEE1247A00AC6D06D0DE41,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		E8527D65A250668A01400BF1 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				D42A355A9624F20971F73DDD,
+				9B38B1C8621BCA146EC56125,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		23EDD754F0F176E5BB744D78 /* QuotaWatchWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2428F86D591DB99DD396FEC5;
+			buildPhases = (
+				864B0158F09BCF5CBF62C3DE,
+				9A018ACEF53A14FAF2CEE589,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				8D6F4DB01C5B92D297FFBB8E,
+			);
+			name = QuotaWatchWidget;
+			productName = QuotaWatchWidget;
+			productReference = 9B38B1C8621BCA146EC56125;
+			productType = "com.apple.product-type.app-extension";
+		};
+		3B189D23645E4ECF51454AAD /* QuotaWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 20F7CB62EEAD7642608AC57A;
+			buildPhases = (
+				3AF4A03C940A598B5506D917,
+				A1BA08F4C3768ABAED2649C6,
+				036E9CEED950B16734EE3E68,
+				A2BE6BE1F96C315A527233B7,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				D7F9F6703A90B0E2F0C84484,
+				991DB9CD69B77023523AD588,
+			);
+			name = QuotaWatch;
+			productName = "AI 额度重置日历";
+			productReference = D42A355A9624F20971F73DDD;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		571F5F5E1A5D0A4ED101E877 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2700;
+				LastUpgradeCheck = 2700;
+			};
+			buildConfigurationList = 8FFE80D59EC71A8C46C554EA;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = zh_CN;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				zh_CN,
+				en,
+				Base,
+			);
+			mainGroup = F5EE22E037254FEFB9066C48;
+			productRefGroup = E8527D65A250668A01400BF1;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				4077CC29C7243BDC191D1097,
+				23EDD754F0F176E5BB744D78,
+				3B189D23645E4ECF51454AAD,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		036E9CEED950B16734EE3E68 = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B013752044130964886FCD99,
+				3B03DE17D4CEDD723EF0D5E5,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		B4FD15CE317BDE25AD86E22B /* Build Rust Core */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Build Rust Core";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(SRCROOT)/build/Rust/release/libreset_calendar_core.a",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/zsh;
+			shellScript = "set -euo pipefail\nexport PATH=\"$PATH:$HOME/.cargo/bin\"\nexport CARGO_TARGET_DIR=\"$SRCROOT/build/Rust\"\nexport CARGO_HOME=\"$SRCROOT/build/CargoHome\"\nexport MACOSX_DEPLOYMENT_TARGET=14.0\nmkdir -p \"$CARGO_TARGET_DIR\" \"$CARGO_HOME\"\ncargo build --release --offline --locked --manifest-path \"$SRCROOT/Core/Cargo.toml\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		3AF4A03C940A598B5506D917 = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				66EB8B56AC9C8AD4E7598C13,
+				D745A003B9A871CEB1C50362,
+				6902E64180446A1EB0F3E01A,
+				61D83FD723C4944EA38A92BD,
+				C7B8D3F16F829C7B8575EE88,
+				1DADA7560038BCEDD3E4A2D7,
+				9CAA92076B9F30F89837D128,
+				1E745BEC79F58DBF19627EF1,
+				DA36ED32632B12FEA2806B25,
+				FDA2EE3D216847955960BD23,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		864B0158F09BCF5CBF62C3DE = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5AD7099B212B9F96D7FFD15F,
+				F72D21B3B3688B516909AEFF,
+				337E7A3ABE98B66E95D6A71F,
+				B0B14E588EC6B31C50CB07E4,
+				F2FAD92D8A12770C59F41A1A,
+				8E4D763CD1332A1330C64272,
+				A7A736F49A1045D004BC0B03,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		D7F9F6703A90B0E2F0C84484 = {
+			isa = PBXTargetDependency;
+			target = 4077CC29C7243BDC191D1097;
+			targetProxy = B6E54ADC098B5B2AB6509DE3;
+		};
+		8D6F4DB01C5B92D297FFBB8E = {
+			isa = PBXTargetDependency;
+			target = 4077CC29C7243BDC191D1097;
+			targetProxy = 01EAD438F0F1022464A48303;
+		};
+		991DB9CD69B77023523AD588 = {
+			isa = PBXTargetDependency;
+			target = 23EDD754F0F176E5BB744D78;
+			targetProxy = 67AB0308E57458176624CBAB;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		6CD64F3DB662BAE1E3F73B27 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				CLANG_ENABLE_MODULES = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		D655B3F5B85DC71E91B6BDE0 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ARCHS = arm64;
+				CLANG_ENABLE_MODULES = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		38B60F178D1336FED8967ADA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = RustCore;
+			};
+			name = Debug;
+		};
+		A4298B83BCD07C890825C0F7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				PRODUCT_NAME = RustCore;
+			};
+			name = Release;
+		};
+		2E135D270EF72A79E9ADB6BE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 3000;
+				INFOPLIST_FILE = "WidgetExtension/App-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 3.0.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"$(SRCROOT)/build/Rust/release/libreset_calendar_core.a",
+					"-Wl,-dead_strip",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.ruaridh1014.quota-watch";
+				PRODUCT_NAME = "AI 额度重置日历";
+				SWIFT_OBJC_BRIDGING_HEADER = "Core/Calendar.h";
+			};
+			name = Debug;
+		};
+		249A7A7F8BD3DD791235914B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 3000;
+				INFOPLIST_FILE = "WidgetExtension/App-Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 3.0.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"$(SRCROOT)/build/Rust/release/libreset_calendar_core.a",
+					"-Wl,-dead_strip",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.ruaridh1014.quota-watch";
+				PRODUCT_NAME = "AI 额度重置日历";
+				SWIFT_OBJC_BRIDGING_HEADER = "Core/Calendar.h";
+			};
+			name = Release;
+		};
+		77F8DA647FD7254B47D9E902 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = "WidgetExtension/QuotaWatchWidget.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 3000;
+				INFOPLIST_FILE = "WidgetExtension/Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MARKETING_VERSION = 3.0.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"$(SRCROOT)/build/Rust/release/libreset_calendar_core.a",
+					"-Wl,-dead_strip",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.ruaridh1014.quota-watch.widget";
+				PRODUCT_NAME = QuotaWatchWidget;
+				SKIP_INSTALL = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "Core/Calendar.h";
+			};
+			name = Debug;
+		};
+		CA4C5EB0766EA9104475BE9C /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = "WidgetExtension/QuotaWatchWidget.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 3000;
+				INFOPLIST_FILE = "WidgetExtension/Info.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MARKETING_VERSION = 3.0.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"$(SRCROOT)/build/Rust/release/libreset_calendar_core.a",
+					"-Wl,-dead_strip",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.ruaridh1014.quota-watch.widget";
+				PRODUCT_NAME = QuotaWatchWidget;
+				SKIP_INSTALL = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = "Core/Calendar.h";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		8FFE80D59EC71A8C46C554EA = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6CD64F3DB662BAE1E3F73B27,
+				D655B3F5B85DC71E91B6BDE0,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		4DDB73E115DFA72EAFF72BA1 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				38B60F178D1336FED8967ADA,
+				A4298B83BCD07C890825C0F7,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		20F7CB62EEAD7642608AC57A = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2E135D270EF72A79E9ADB6BE,
+				249A7A7F8BD3DD791235914B,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		2428F86D591DB99DD396FEC5 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				77F8DA647FD7254B47D9E902,
+				CA4C5EB0766EA9104475BE9C,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 571F5F5E1A5D0A4ED101E877;
+}

@@ -36,6 +36,23 @@ A lightweight native macOS desktop glass widget (SwiftUI + AppKit + Rust core) f
 - `Sources/BrandMarks.swift` — Vector Codex / Gemini marks and unread-pulsing 2-logo header switcher.
 - `Sources/Clock.swift`, `Sources/Notices.swift`, `Sources/Storage.swift` — Calendar state machine, dual-provider models, and independent local JSON caches (`state.json`, `gemini.json`, `position.json`).
 - `Sources/Widget.swift`, `Sources/Renderer.swift`, `Sources/Panels.swift`, `Sources/Canvas.swift`, `Sources/Controller.swift` — AppKit borderless desktop panel, Liquid Glass container, SwiftUI views, miniature calendar leaf renderer, and refresh/login-item controller.
+- `WidgetExtension/`, `QuotaWatch.xcodeproj` — Optional native macOS 14+ WidgetKit extension providing 3 desktop widgets: `S3` (`systemSmall` 1×1 week strip), `M1` (`systemMedium` 2×1 dual side-by-side), and `M2` (`systemMedium` 2×1 interactive switchable week calendar).
+
+## Native Desktop Widgets (WidgetKit · macOS 14+)
+
+<div align="center">
+<img src="docs/widgets-preview.png" alt="quota-watch native WidgetKit preview" width="100%" />
+<sub>1×1 Week Strip (S3) · 2×1 Dual Side-by-Side (M1) · 2×1 Interactive Week Calendar (M2)</sub>
+</div>
+
+<br>
+
+- The prebuilt **`v3.0.0` Release zip** ships the **ad-hoc signed floating desktop widget only** (zero personal certificates or Team IDs, runs out of the box).
+- To enable native **Edit Widgets** desktop widgets (macOS requires code signing for WidgetKit `.appex` extensions):
+  1. Open `QuotaWatch.xcodeproj` in Xcode (**no `DEVELOPMENT_TEAM` is committed**).
+  2. Set your own **Personal Team** (a free Apple ID works) on both `QuotaWatch` and `QuotaWatchWidget` targets (if the Bundle ID is already taken, append a suffix while keeping the widget extension prefix matching the host ID).
+  3. Press **⌘R** once to build, register the extension, and add the widgets from your desktop. Free Personal Team signatures expire every 7 days.
+  4. The extension only requests `app-sandbox` and `network.client` (no paid App Groups required).
 
 ## Privacy & Refresh Behavior
 

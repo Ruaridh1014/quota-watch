@@ -36,6 +36,23 @@
 - `Sources/BrandMarks.swift` — 矢量 Codex / Gemini Logo 与左上角双源闪烁切换胶囊。
 - `Sources/Clock.swift`、`Sources/Notices.swift`、`Sources/Storage.swift` — 日历状态机、双源数据模型与独立本地缓存（`state.json`、`gemini.json`、`position.json`）。
 - `Sources/Widget.swift`、`Sources/Renderer.swift`、`Sources/Panels.swift`、`Sources/Canvas.swift`、`Sources/Controller.swift` — AppKit 无边框桌面面板、玻璃容器、SwiftUI 视图、迷你日历叶绘制与刷新/自启控制器。
+- `WidgetExtension/`、`QuotaWatch.xcodeproj` — 可选的 macOS 14+ 原生 WidgetKit 桌面小组件扩展（含 `S3` 1×1 周历小号、`M1` 2×1 双源并排中号、`M2` 2×1 可切换周历中号）。
+
+## 原生桌面小组件（WidgetKit · macOS 14+）
+
+<div align="center">
+<img src="docs/widgets-preview.png" alt="quota-watch 原生 WidgetKit 小组件预览" width="100%" />
+<sub>1×1 周历小号（S3）· 2×1 双源并排中号（M1）· 2×1 交互切换周历中号（M2）</sub>
+</div>
+
+<br>
+
+- 本仓库的 **Release 附件包 `v3.0.0`** 为**免签名悬浮窗版**，下载解压即用，不包含任何个人证书或 Team ID。
+- 如需在桌面右键「**编辑小组件**」添加原生 WidgetKit 小组件（系统要求必须签名）：
+  1. 用 Xcode 打开 `QuotaWatch.xcodeproj`（工程本身**不包含**任何 `DEVELOPMENT_TEAM`）。
+  2. 分别为 `QuotaWatch` 与 `QuotaWatchWidget` 两个 Target 选择你自己的 **Personal Team**（普通免费 Apple ID 即可，如提示 Bundle ID 已被占用，同步加上数字后缀并保持扩展前缀一致）。
+  3. 按 **⌘R** 运行一次并去桌面添加即可。免费证书每 7 天需重新签名一次。
+  4. 扩展仅声明 `app-sandbox` 与 `network.client` 权限（不依赖付费 App Groups），直接读取公开公告。
 
 ## 隐私与刷新机制
 
