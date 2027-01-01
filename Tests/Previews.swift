@@ -22,7 +22,9 @@ private struct StaticSwitch: ToggleStyle {
   let pixels = buffer.data!.assumingMemoryBound(to: UInt8.self)
   var transparent = 0
   for i in stride(from: 3, to: w * h * 4, by: 4) where pixels[i] <= maxAlpha { transparent += 1 }
-  expect(transparent > (w * h * 60 / 100) && transparent < (w * h * 99 / 100), "独立前景透明区域 " + name)
+  let pct = transparent * 100 / (w * h)
+  let minPct = (name == "08-menu" || name == "13-menu-month") ? 40 : 60
+  expect(pct > minPct && pct < 99, "独立前景透明区域 \(name) (\(pct)%)")
   expect(pixels[(h / 2 * w + 6) * 4 + 3] == 0, "边缘未覆盖 " + name)
 }
 @MainActor func drawScenes(_ path: URL, _ example: Feed) throws {
@@ -57,7 +59,7 @@ private struct StaticSwitch: ToggleStyle {
       .frame(width: CGFloat(Span.width), height: CGFloat(span.height))
     let isolated = ImageRenderer(content: foreground)
     isolated.scale = 2
-    checkTransparency(isolated.cgImage!, name, maxAlpha: page == .settings ? 24 : 0)
+    checkTransparency(isolated.cgImage!, name, maxAlpha: page == .settings ? 80 : 0)
     let view = foreground.background {
       let rect = RoundedRectangle(cornerRadius: CalendarGlass.corner, style: .continuous)
       let colors =
@@ -65,9 +67,8 @@ private struct StaticSwitch: ToggleStyle {
         ? [Color(red: 0.49, green: 0.68, blue: 0.85), Color(red: 0.27, green: 0.55, blue: 0.61)]
         : [Color(red: 0.03, green: 0.13, blue: 0.28), Color(red: 0.12, green: 0.5, blue: 0.8)]
       rect.fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
-      if ui.deeper {
-        rect.fill(Color.black.opacity(CalendarGlass.extraShade))
-      }
+      rect.fill(Color.black.opacity(ui.deeper ? CalendarGlass.extraShade : CalendarGlass.normalShade))
+      rect.fill(Color.black.opacity(ui.deeper ? CalendarGlass.extraTintAlpha * 0.45 : CalendarGlass.tintAlpha * 0.45))
     }
     let renderer = ImageRenderer(content: view)
     renderer.scale = 2

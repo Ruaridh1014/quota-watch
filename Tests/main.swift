@@ -58,11 +58,31 @@ for span: Span in [.week, .month] {
   expect((0..<grid.rows * 7).compactMap(grid.day).contains(sunday), "切换保留选中日期")
   ui.navigate(.exit)
   expect(ui.page.back == .settings, "退出页返回设置")
+  expect(ui.canDrag(x: 260, fromTop: 18) && !ui.canDrag(x: 315, fromTop: 18), "设置页右侧空白可拖动且不拦截关闭按钮")
   ui.locked = true
   expect(!ui.canDrag(x: 111, fromTop: 11), "锁定")
   ui.locked = false
 }
-expect(Set(ScreenState.menu.map { $0.0 }).count == 6, "六个独立设置项")
+do {
+  var narrowUI = ScreenState()
+  narrowUI.panelWidth = 307
+  expect(narrowUI.canDrag(x: 80, fromTop: 18) && !narrowUI.canDrag(x: 25, fromTop: 18), "1024屏收起品牌文字后扩大可拖动区域")
+}
+do {
+  var recUI = ScreenState()
+  recUI.navigate(.main)
+  expect(recUI.toggleRecords(today: today) && recUI.page == .history(today), "首页点记录打开今天记录")
+  expect(recUI.toggleRecords(today: today) && recUI.page == .main, "今天记录页再点记录回到首页")
+  recUI.navigate(.browse(today))
+  expect(recUI.toggleRecords(today: today) && recUI.page == .history(today), "当前回到今天周视图点记录打开今天记录")
+  recUI.navigate(.history(day("2026-12-28")))
+  expect(!recUI.toggleRecords(today: today) && recUI.page == .history(day("2026-12-28")), "非今天记录页点记录无反应")
+  recUI.span = .month
+  recUI.navigate(.browse(day("2026-11-01")))
+  expect(!recUI.toggleRecords(today: today) && recUI.page == .browse(day("2026-11-01")), "浏览其他月份点记录无反应")
+  recUI.navigate(.history(day("2026-11-05")))
+  expect(!recUI.toggleRecords(today: today) && recUI.page == .history(day("2026-11-05")), "其他月份记录页点记录无反应")
+}
 var navUI = ScreenState()
 navUI.span = .month
 navUI.navigate(.main)
@@ -172,6 +192,23 @@ expect(mergedSnap.days[day("2027-01-01")]?.auto != nil, "融合预告在次日�
 let staleForecastSample = Data(
   #"{"mode":"announced","last_reset_at":"2026-12-31T06:00:00.000Z","official_signal":{"at":"2026-12-31T04:13:28.000Z","window":{"end_at":"2027-01-01T07:59:59.999Z","target_kind":"deadline"}}}"#.utf8)
 expect(CodexForecast.parse(staleForecastSample).ok && CodexForecast.parse(staleForecastSample).notice == nil, "已落地重置不复活旧预告")
+let nySample = Data(
+  #"{"mode":"model","last_reset_at":"2027-01-01T01:09:01.000Z","official_signal":null,"teased_window":null}"#.utf8)
+let parsedNY = CodexForecast.parse(nySample)
+expect(parsedNY.ok && parsedNY.lastReset != nil, "解析副源 last_reset_at 已确认重置")
+let nyNow = Beijing.parse("2027-01-01T16:00:00+08:00")!
+let nyAnnounced = Notice(
+  kind: .auto, status: .announced, published: Beijing.parse("2027-01-01T09:10:43+08:00")!,
+  start: nil, end: nil, deadline: false, dayOnly: nil, approximate: false, scope: "Plus users")
+let dec31Tease = Notice(
+  kind: .auto, status: .announced, published: Beijing.parse("2026-12-31T13:36:44+08:00")!,
+  start: nil, end: nil, deadline: false, dayOnly: nil, approximate: false)
+let nySnap = Snapshot(
+  Cache(feed: Feed(events: [nyAnnounced, dec31Tease], delayed: false), forecastLastReset: parsedNY.lastReset),
+  nyNow)
+expect(nySnap.days[day("2026-12-31")] == nil, "纯预告不误报为昨日重置")
+expect(nySnap.days[day("2027-01-01")]?.auto?.history(nyNow) == "09:09   已重置", "副源补全当天已确认重置时间")
+expect(nySnap.days[day("2027-01-01")]?.auto?.conditionLabel == "(仅Plus)", "副源补全合并同事件套餐限制")
 var confirmedAfter = undatedAnnounced
 confirmedAfter.status = .confirmed
 confirmedAfter.published = Beijing.parse("2026-12-31T15:00:00+08:00")!
@@ -304,6 +341,31 @@ expect(PlanCondition.label(from: "Pro 500 users") == "(Pro 500)", "Pro 500")
 expect(PlanCondition.label(from: "Pro and Ultra users") == "(Pro以上)", "Pro以上")
 expect(PlanCondition.label(from: "All paid plans") == "(付费套餐)" && PlanCondition.label(from: "Paid plans") == "(付费套餐)", "付费套餐")
 expect(PlanCondition.label(from: "Problem fixed, propagation soon") == nil, "不误匹配 Pro 子串")
+expect(PlanCondition.label(from: "pro   500 users") == "(Pro 500)", "兼容多空格 Pro 500")
+expect(PlanCondition.label(from: "仅Pro用户") == "(Pro以上)", "中英文相邻边界匹配 Pro")
+expect(PlanCondition.label(from: "Business seats") == "(Business)", "Business")
+do {
+  let t = Beijing.parse("2026-12-28T00:00:00Z")!
+  var dupFeed = Feed(
+    events: [
+      Notice(kind: .auto, status: .confirmed, published: t, deadline: false, approximate: false, scope: "Plus users"),
+      Notice(kind: .auto, status: .confirmed, published: t, deadline: false, approximate: false, actionHint: "点帽子重置"),
+    ],
+    delayed: false)
+  dupFeed.sort()
+  expect(dupFeed.events.first?.scope == "Plus users" && dupFeed.events.first?.actionHint == "点帽子重置", "排序合并同键元数据不互相覆盖")
+}
+do {
+  var badForecastCache = Cache(feed: sample, success: night)
+  badForecastCache.forecastLastReset = Notice(
+    kind: .auto, status: .confirmed, published: Date(timeIntervalSince1970: 999_999_999_999),
+    deadline: false, approximate: false)
+  expect(store.save(badForecastCache, "bad_lr.json"), "保存异常 forecastLastReset 缓存")
+  let badLRStore = Storage(temp.appendingPathComponent("lr_test"))
+  try FileManager.default.createDirectory(at: badLRStore.root, withIntermediateDirectories: true)
+  try Data(contentsOf: temp.appendingPathComponent("bad_lr.json")).write(to: badLRStore.root.appendingPathComponent("state.json"))
+  expect(badLRStore.load().forecastLastReset == nil, "读取时剔除异常日期 forecastLastReset")
+}
 let condFeedHtml = Data(
   #"<html><script type="application/json" id="initial-summary">{"summary":{"history":[{"type":"global_reset","status":"announced","state":"announced","audience":"All Plus, Pro, and Business users","timeKind":"deadline","expectedEnd":"2026-12-28T00:00:00Z","publishedAt":"2026-12-27T01:21:52Z"}]}}</script></html>"#.utf8)
 let condFeed = Feed.parse(condFeedHtml)!
@@ -386,8 +448,9 @@ if #available(macOS 26.0, *) {
   func currentShade() -> CGFloat { surface.dimming?.layer?.backgroundColor?.alpha ?? -1 }
   let originalHost = surface.host
   expect(
-    CalendarGlass.corner == 27 && CalendarGlass.tintAlpha == 0.22
-      && CalendarGlass.normalShade == 0.18 && CalendarGlass.extraShade == 0.36
+    CalendarGlass.corner == 27 && CalendarGlass.tintAlpha == 0.38
+      && CalendarGlass.extraTintAlpha == 0.56
+      && CalendarGlass.normalShade == 0.34 && CalendarGlass.extraShade == 0.54
       && CalendarGlass.clearVariant == 11, "泡泡高透玻璃参数")
   surface.apply(
     deeper: false, reduceTransparency: false, increaseContrast: false, reduceMotion: false)
@@ -422,6 +485,9 @@ if #available(macOS 26.0, *) {
     deeper: true, reduceTransparency: false, increaseContrast: false, reduceMotion: false)
   expect(surface.subviews.count == 3 && surface.subviews.first === surface.dimming, "加深仅在玻璃下方")
   expect(abs(currentShade() - CalendarGlass.extraShade) < 0.001, "加深衬底强度")
+  expect(
+    abs((actual.tintColor?.alphaComponent ?? -1) - CalendarGlass.extraTintAlpha) < 0.001,
+    "加深玻璃本体暗色 tint")
   expect(surface.dimming?.layer?.cornerRadius == 27 && surface.dimming?.layer?.cornerCurve == .continuous, "衬底圆角对齐")
   expect(surface.host === originalHost, "切换时复用宿主")
   expect(actual.appearance?.name == .darkAqua, "加深保持深色外观")
@@ -459,5 +525,51 @@ if #available(macOS 26.0, *) {
 expect(surface.frame.size == CGSize(width: 344, height: 322), "月历面板")
 let container = vm.makeContainer()
 expect(container.isFlipped && container.subviews.first is CalendarSurface, "顶部锚定容器")
+do {
+  let tracker = PointingHandTracker.shared
+  tracker.clearAll()
+  final class Token {}
+  let tokenA = Token()
+  let tokenB = Token()
+  let a = ObjectIdentifier(tokenA)
+  let b = ObjectIdentifier(tokenB)
+  let hoverA = UUID()
+  let hoverB = UUID()
+  tracker.enter(a)
+  tracker.enter(b)
+  tracker.leave(a)
+  expect(tracker.wantsHand, "相邻按钮滑移时不提前退出小手")
+  tracker.leave(b)
+  expect(!tracker.wantsHand, "全部离开视图后恢复箭头")
+  tracker.setHover(hoverA, hovering: true)
+  tracker.setHover(hoverB, hovering: true)
+  tracker.setHover(hoverA, hovering: false)
+  expect(tracker.wantsHand, "SwiftUI 相邻悬停切换保持小手")
+  tracker.isDragging = true
+  expect(!tracker.wantsHand, "拖拽标题栏时让位抓手光标")
+  tracker.isDragging = false
+  expect(tracker.wantsHand, "拖拽结束且仍在按钮上时恢复小手")
+  tracker.clearAll()
+  expect(!tracker.wantsHand, "清空追踪后恢复箭头")
+  let hidden = NSWindow(
+    contentRect: NSRect(x: -5000, y: -5000, width: 100, height: 100),
+    styleMask: .borderless, backing: .buffered, defer: false)
+  tracker.hostWindow = hidden
+  tracker.enter(a)
+  tracker.setHover(hoverA, hovering: true)
+  expect(!tracker.wantsHand, "面板隐藏时不抢占其他应用鼠标光标")
+  tracker.hostWindow = nil
+  tracker.clearAll()
+}
+do {
+  var spanUI = ScreenState()
+  spanUI.span = .week
+  let spanVM = CalendarModel(spanUI, Snapshot(cache, night))
+  spanUI.span = .month
+  spanVM.animateSpan(to: spanUI, Snapshot(cache, night)) {}
+  expect(spanVM.animatingSpan && spanVM.gridSpan == .month, "展开动画期间保持月历网格挂载")
+  spanVM.cancelSpan()
+  expect(!spanVM.animatingSpan && spanVM.expansion == 1 && spanVM.currentHeight == 322, "取消展开动画直接落到目标高度")
+}
 try drawScenes(URL(fileURLWithPath: "build/Previews"), sample)
 print("通过 \(checks) 项断言，生成 14 张 SwiftUI 排版样图。")

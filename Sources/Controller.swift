@@ -16,8 +16,12 @@ final class CalendarController: NSObject, NSApplicationDelegate, NSMenuDelegate 
   private var agBackupBusy = false
   private var manualCodexPending = false
   private var manualGeminiPending = false
+  private var manualForecastPending = false
+  private var manualAgBackupPending = false
   private var manualCodexError: String?
   private var manualGeminiError: String?
+  private var manualBackupFailed = false
+  private var manualBackupSucceeded = false
   private var panel: DesktopPanel!
   private var widget: CalendarModel!
   private var menuItem: NSStatusItem!
@@ -66,6 +70,8 @@ final class CalendarController: NSObject, NSApplicationDelegate, NSMenuDelegate 
     panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
     panel.animationBehavior = .none
     panel.calendar = self
+    PointingHandTracker.shared.hostWindow = panel
+    PointingHandTracker.shared.enableBackgroundCursorSupport()
     widget = CalendarModel(ui, snapshot, geminiSnapshot)
     widget.controller = self
     panel.contentView = widget.makeContainer()
@@ -122,6 +128,8 @@ final class CalendarController: NSObject, NSApplicationDelegate, NSMenuDelegate 
   func applicationWillTerminate(_ notification: Notification) {
     clockTimer?.invalidate()
     toastTimer?.invalidate()
+    sizeUpdate?.cancel()
+    widget?.cancelSpan()
     if let menuItem { NSStatusBar.system.removeStatusItem(menuItem) }
   }
   private static func makeMenuBarIcon() -> NSImage {
@@ -253,7 +261,11 @@ final class CalendarController: NSObject, NSApplicationDelegate, NSMenuDelegate 
     _ = syncPanelWidth()
     navigate(page)
     repaint()
+    if !widget.isHiding { place() }
     widget.presentPanel(panel, level: level, anchorScreenX: statusItemScreenX())
+  }
+  func settleVisibilityAnimation() {
+    widget.settleVisibilityAnimation(on: panel)
   }
   func toggleMenu() {
     navigate(ui.page == .settings ? .main : .settings)
@@ -307,25 +319,23 @@ final class CalendarController: NSObject, NSApplicationDelegate, NSMenuDelegate 
       CATransaction.commit()
     }
     widget.animateSpan(to: ui, snapshot, geminiSnapshot) { [weak self] in
-      guard let self, !self.panel.dragging else { return }
+      guard let self else { return }
       if self.ui.span == .week && self.ui.viewAnchor != nil {
         self.ui.viewAnchor = nil
         self.repaint()
       }
-      self.place()
+      if !self.panel.dragging { self.place() }
     }
   }
   func finishDrag() {
     position.x = panel.frame.minX
     position.top = panel.frame.maxY
-    if syncPanelWidth() {
-      widget.render(ui, snapshot, geminiSnapshot)
-    }
+    let widthChanged = syncPanelWidth()
     place()
     position.x = panel.frame.minX
     position.top = panel.frame.maxY
     savePosition()
-    repaint()
+    if widthChanged { repaint() }
   }
   private func savePosition() {
     if !store.save(position, "position.json") { toast("无法保存位置设置") }
@@ -345,22 +355,34 @@ final class CalendarController: NSObject, NSApplicationDelegate, NSMenuDelegate 
       toastTimer?.invalidate()
       ui.selectDay(day, today: Day(Date()))
     case .provider(let target):
+      var changed = false
       if ui.provider != target {
         ui.provider = target
         position.activeProvider = target
+        changed = true
       }
       if target == .codex {
-        ui.unreadCodex = false
-        position.unreadCodex = false
-        if let id = snapshot.latestID { position.seenCodexID = id }
+        if ui.unreadCodex || position.unreadCodex != false {
+          ui.unreadCodex = false
+          position.unreadCodex = false
+          changed = true
+        }
+        if let id = snapshot.latestID, position.seenCodexID != id {
+          position.seenCodexID = id
+          changed = true
+        }
       } else {
-        ui.unreadGemini = false
-        position.unreadGemini = false
-        if let id = geminiSnapshot.latestID {
+        if ui.unreadGemini || position.unreadGemini != false {
+          ui.unreadGemini = false
+          position.unreadGemini = false
+          changed = true
+        }
+        if let id = geminiSnapshot.latestID, position.seenGeminiID != id {
           position.seenGeminiID = id
+          changed = true
         }
       }
-      savePosition()
+      if changed { savePosition() }
     case .hideWindow:
       ui.showDesktopWindow = false
       position.showDesktopWindow = false
@@ -370,7 +392,9 @@ final class CalendarController: NSObject, NSApplicationDelegate, NSMenuDelegate 
     case .toggle:
       changeSpan()
       return
-    case .records: navigate(.history(Day(Date())))
+    case .records:
+      guard ui.toggleRecords(today: Day(Date())) else { return }
+      toastTimer?.invalidate()
     case .refresh:
       refresh(true)
       return
@@ -397,14 +421,18 @@ final class CalendarController: NSObject, NSApplicationDelegate, NSMenuDelegate 
       } catch { toast("未能更改自启，原有设置已保留") }
       ui.startup = service.status == .enabled
     case .restore:
+      let keepLevel =
+        panel.isVisible && !widget.isHiding
+        ? panel.level : (ui.showDesktopWindow ? desktopLevel : .floating)
       position.x = nil
       position.top = nil
+      _ = syncPanelWidth()
       navigate(.main)
       widget.resetPanel(panel)
       place()
       savePosition()
       widget.presentPanel(
-        panel, level: ui.showDesktopWindow ? desktopLevel : .floating,
+        panel, level: keepLevel,
         anchorScreenX: statusItemScreenX())
     case .quit:
       NSApp.terminate(nil)
@@ -428,8 +456,11 @@ final class CalendarController: NSObject, NSApplicationDelegate, NSMenuDelegate 
     sizeUpdate?.cancel()
     let next = DispatchWorkItem { [weak self] in
       guard let self, self.widget != nil, !self.panel.dragging else { return }
-      _ = self.syncPanelWidth()
-      self.place()
+      let widthChanged = self.syncPanelWidth()
+      if !self.widget.animatingSpan || widthChanged {
+        if widthChanged { self.widget.cancelSpan() }
+        self.place()
+      }
       self.repaint()
     }
     sizeUpdate = next
@@ -465,19 +496,24 @@ final class CalendarController: NSObject, NSApplicationDelegate, NSMenuDelegate 
     }
     return true
   }
+  private func syncBusy() {
+    ui.busy = codexBusy || geminiBusy || forecastBusy || agBackupBusy
+  }
   private func updateUnread(for provider: Provider, latestID: String?) {
     guard let latestID else { return }
+    let previous = provider == .codex ? position.seenCodexID : position.seenGeminiID
+    guard let previous else {
+      if provider == .codex { position.seenCodexID = latestID } else { position.seenGeminiID = latestID }
+      savePosition()
+      return
+    }
+    guard latestID != previous else { return }
+    let isActive = ui.provider == provider
+    let shouldMarkRead = isActive || !shouldPulseUnread(oldID: previous, newID: latestID)
     if provider == .codex {
-      if position.seenCodexID == nil {
+      if shouldMarkRead {
         position.seenCodexID = latestID
-        savePosition()
-        return
-      }
-      let previous = position.seenCodexID!
-      guard latestID != previous else { return }
-      if ui.provider == .codex || !shouldPulseUnread(oldID: previous, newID: latestID) {
-        position.seenCodexID = latestID
-        if ui.provider == .codex {
+        if isActive {
           ui.unreadCodex = false
           position.unreadCodex = false
         }
@@ -487,16 +523,9 @@ final class CalendarController: NSObject, NSApplicationDelegate, NSMenuDelegate 
         position.unreadCodex = true
       }
     } else {
-      if position.seenGeminiID == nil {
+      if shouldMarkRead {
         position.seenGeminiID = latestID
-        savePosition()
-        return
-      }
-      let previous = position.seenGeminiID!
-      guard latestID != previous else { return }
-      if ui.provider == .gemini || !shouldPulseUnread(oldID: previous, newID: latestID) {
-        position.seenGeminiID = latestID
-        if ui.provider == .gemini {
+        if isActive {
           ui.unreadGemini = false
           position.unreadGemini = false
         }
@@ -508,17 +537,25 @@ final class CalendarController: NSObject, NSApplicationDelegate, NSMenuDelegate 
     savePosition()
   }
   private func finishManualBatchIfDone() {
-    guard !manualCodexPending && !manualGeminiPending else { return }
+    guard !manualCodexPending && !manualGeminiPending && !manualForecastPending
+      && !manualAgBackupPending
+    else { return }
     let activeError = ui.provider == .codex ? manualCodexError : manualGeminiError
-    let anyError = manualCodexError ?? manualGeminiError
+    let anyPrimaryError = manualCodexError ?? manualGeminiError
+    let backupFailed = manualBackupFailed
+    let backupSucceeded = manualBackupSucceeded
     manualCodexError = nil
     manualGeminiError = nil
+    manualBackupFailed = false
+    manualBackupSucceeded = false
     if let err = activeError {
       let hasFeed = ui.provider == .codex ? cache.feed != nil : geminiCache.feed != nil
       let suffix = ui.provider == .codex ? "，保留上次提醒" : "，保留上次记录"
       toast(hasFeed ? "\(err)\(suffix)" : err)
-    } else if anyError != nil {
+    } else if anyPrimaryError != nil {
       toast("已刷新（另一来源更新失败）")
+    } else if backupFailed && !backupSucceeded {
+      toast("连接失败，保留上次记录")
     } else {
       toast("已刷新")
     }
@@ -530,7 +567,11 @@ final class CalendarController: NSObject, NSApplicationDelegate, NSMenuDelegate 
     plan(at: nextWakeDate())
     var fetchCodex = !codexBusy && (manual || Beijing.due(now, last: cache.attempt))
     var fetchGemini = !geminiBusy && (manual || Beijing.due(now, last: geminiCache.attempt))
-    var fetchForecast = !forecastBusy && (manual || Beijing.due(now, last: cache.forecastAttempt))
+    let needsInitialLastReset =
+      cache.forecastLastReset == nil
+      && (cache.forecastAttempt.map { now.timeIntervalSince($0) >= 300 } ?? true)
+    var fetchForecast =
+      !forecastBusy && (manual || Beijing.due(now, last: cache.forecastAttempt) || needsInitialLastReset)
     var fetchAgBackup = !agBackupBusy && (manual || Beijing.due(now, last: geminiCache.backupAttempt))
     if manual {
       if cache.cooldown(now) > 0 { fetchCodex = false }
@@ -556,6 +597,8 @@ final class CalendarController: NSObject, NSApplicationDelegate, NSMenuDelegate 
         return
       }
     }
+    let backupOnlyManual =
+      manual && !fetchCodex && !fetchGemini && !codexBusy && !geminiBusy
     if fetchCodex {
       codexBusy = true
       if manual {
@@ -569,6 +612,11 @@ final class CalendarController: NSObject, NSApplicationDelegate, NSMenuDelegate 
     }
     if fetchForecast {
       forecastBusy = true
+      if backupOnlyManual {
+        manualForecastPending = true
+        manualBackupFailed = false
+        manualBackupSucceeded = false
+      }
       let request = PublicRequest(forecast: { [weak self] result in
         DispatchQueue.main.async { self?.receivedForecast(result) }
       })
@@ -587,17 +635,22 @@ final class CalendarController: NSObject, NSApplicationDelegate, NSMenuDelegate 
     }
     if fetchAgBackup {
       agBackupBusy = true
+      if backupOnlyManual {
+        manualAgBackupPending = true
+        manualBackupFailed = false
+        manualBackupSucceeded = false
+      }
       let request = PublicRequest(antigravityBackup: { [weak self] result in
         DispatchQueue.main.async { self?.receivedAntigravityBackup(result) }
       })
       request.start(nil)
     }
-    ui.busy = codexBusy || geminiBusy || forecastBusy || agBackupBusy
+    syncBusy()
     repaint()
   }
   private func receivedAntigravityBackup(_ result: (ok: Bool, notice: GeminiNotice?)?) {
     agBackupBusy = false
-    ui.busy = codexBusy || geminiBusy || forecastBusy || agBackupBusy
+    syncBusy()
     let now = Date()
     geminiCache.backupAttempt = now
     if let parsed = result {
@@ -605,27 +658,40 @@ final class CalendarController: NSObject, NSApplicationDelegate, NSMenuDelegate 
     }
     geminiSnapshot = GeminiSnapshot(geminiCache, now)
     updateUnread(for: .gemini, latestID: geminiSnapshot.latestID)
-    _ = store.save(geminiCache, "gemini.json")
+    let saved = store.save(geminiCache, "gemini.json")
+    if manualAgBackupPending {
+      manualAgBackupPending = false
+      if result != nil && saved { manualBackupSucceeded = true } else { manualBackupFailed = true }
+      finishManualBatchIfDone()
+    }
     plan(at: nextWakeDate())
     repaint()
   }
-  private func receivedForecast(_ result: (ok: Bool, notice: Notice?)?) {
+  private func receivedForecast(_ result: (ok: Bool, notice: Notice?, lastReset: Notice?)?) {
     forecastBusy = false
-    ui.busy = codexBusy || geminiBusy || forecastBusy || agBackupBusy
+    syncBusy()
     let now = Date()
     cache.forecastAttempt = now
     if let parsed = result {
       cache.forecast = parsed.notice
+      if let lastReset = parsed.lastReset {
+        cache.forecastLastReset = lastReset
+      }
     }
     snapshot = Snapshot(cache, now)
     updateUnread(for: .codex, latestID: snapshot.latestID)
-    _ = store.save(cache, "state.json")
+    let saved = store.save(cache, "state.json")
+    if manualForecastPending {
+      manualForecastPending = false
+      if result != nil && saved { manualBackupSucceeded = true } else { manualBackupFailed = true }
+      finishManualBatchIfDone()
+    }
     plan(at: nextWakeDate())
     repaint()
   }
   private func received(_ reply: Reply, manual: Bool) {
     codexBusy = false
-    ui.busy = codexBusy || geminiBusy || forecastBusy || agBackupBusy
+    syncBusy()
     let now = Date()
     cache.apply(reply, now)
     snapshot = Snapshot(cache, now)
@@ -650,7 +716,7 @@ final class CalendarController: NSObject, NSApplicationDelegate, NSMenuDelegate 
   }
   private func receivedGemini(_ reply: GeminiReply, manual: Bool) {
     geminiBusy = false
-    ui.busy = codexBusy || geminiBusy || forecastBusy || agBackupBusy
+    syncBusy()
     let now = Date()
     geminiCache.apply(reply, now)
     geminiSnapshot = GeminiSnapshot(geminiCache, now)

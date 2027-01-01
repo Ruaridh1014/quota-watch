@@ -118,6 +118,9 @@ enum Beijing {
   static func due(_ date: Date, last: Date?) -> Bool {
     rc_due(date.ticks, last?.ticks ?? .min) != 0
   }
+  static func isValidDate(_ date: Date) -> Bool {
+    (-62_135_625_600...253_402_300_800).contains(date.timeIntervalSince1970)
+  }
   static func parse(_ text: String) -> Date? {
     guard text.utf8.count >= 20, text.utf8.count < 50,
       text.last == "Z" || text.dropFirst(19).contains(where: { $0 == "+" || $0 == "-" })
@@ -238,10 +241,8 @@ struct Grid {
 }
 
 struct ScreenState {
-  static let menu: [(Action, String)] = [
-    (.contrast, "加深背景"), (.lock, "锁定位置"), (.startup, "登录时自动启动"),
-    (.restore, "移回主屏右上角"), (.refresh, "立即刷新"), (.go(.exit), "退出日历"),
-  ]
+  static let contentInset: Int = 28
+  static let inlineLabelMinContentWidth: Int = 286
   var provider: Provider = .codex
   var page: Page = .main
   var span: Span = .week
@@ -274,13 +275,36 @@ struct ScreenState {
   func canDrag(x: CGFloat, fromTop y: CGFloat) -> Bool {
     guard !locked, (0..<42).contains(y) else { return false }
     let w = CGFloat(panelWidth)
-    // Leftmost 14..66pt is the 2-logo switcher; rightmost ~105pt holds "记录", "…" and "隐藏".
-    return showsSwitcher ? (68..<(w - 105)).contains(x) : (48..<(w - 48)).contains(x)
+    // Left side holds the switcher (expands inline with active brand name when width permits);
+    // rightmost ~108pt holds "记录", "…" and "隐藏" (or ~48pt for "×" on settings/exit).
+    let leftBound: CGFloat = {
+      guard showsSwitcher else { return 48 }
+      guard panelWidth - Self.contentInset >= Self.inlineLabelMinContentWidth else { return 68 }
+      return provider == .codex ? 112 : 138
+    }()
+    let rightBound: CGFloat = showsSwitcher ? 108 : 48
+    return (leftBound..<(w - rightBound)).contains(x)
   }
   mutating func navigate(_ next: Page) {
     page = next
     viewAnchor = nil
     message = ""
+  }
+  @discardableResult
+  mutating func toggleRecords(today: Day) -> Bool {
+    switch page {
+    case .main:
+      navigate(.history(today))
+      return true
+    case .browse(let d) where d == today:
+      navigate(.history(today))
+      return true
+    case .history(let d) where d == today:
+      navigate(.main)
+      return true
+    default:
+      return false
+    }
   }
   mutating func selectDay(_ day: Day, today: Day) {
     if day == today {

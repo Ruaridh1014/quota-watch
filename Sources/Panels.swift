@@ -2,7 +2,7 @@ import SwiftUI
 
 extension CalendarRoot {
   var rule: some View {
-    (appearance == .dark ? Color.white : Color.primary).opacity(0.22).frame(height: 0.75)
+    (appearance == .dark ? Color.white : Color.primary).opacity(0.28).frame(height: 0.75)
       .shadow(color: .clear, radius: 0)
       .accessibilityHidden(true)
   }
@@ -30,7 +30,7 @@ extension CalendarRoot {
                 if let cond = data.reset?.conditionLabel {
                   Text(cond)
                     .font(.system(size: 10.5, weight: .medium))
-                    .foregroundStyle(Accent.subtle(appearance).opacity(0.9))
+                    .foregroundStyle(Accent.subtle(appearance))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 }
@@ -38,6 +38,7 @@ extension CalendarRoot {
             }
             timing(data.headline, size: data.reset == nil ? 16 : 21.5, large: true)
           }
+          .shadow(color: Accent.legibilityShadow(appearance), radius: 1.5, x: 0, y: 0.7)
           .frame(maxWidth: .infinity, alignment: .leading)
           Canvas { context, _ in
             context.withCGContext { cg in LeafPainter(cg: cg).leaf(data.reset, 5) }
@@ -69,7 +70,7 @@ extension CalendarRoot {
             if let cond = next?.conditionLabel {
               Text(cond)
                 .font(.system(size: 10.5, weight: .medium))
-                .foregroundStyle(Accent.subtle(appearance).opacity(0.9))
+                .foregroundStyle(Accent.subtle(appearance))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             }
@@ -87,6 +88,7 @@ extension CalendarRoot {
           .minimumScaleFactor(0.72)
           .allowsTightening(true)
       }
+      .shadow(color: Accent.legibilityShadow(appearance), radius: 1.5, x: 0, y: 0.7)
       .frame(maxWidth: .infinity, alignment: .leading)
       Canvas { context, _ in
         context.withCGContext { cg in LeafPainter(cg: cg).geminiLeaf(next, 5) }
@@ -110,13 +112,15 @@ extension CalendarRoot {
         if let cond {
           Text(cond)
             .font(.system(size: 10.5, weight: .medium))
-            .foregroundStyle(Accent.subtle(appearance).opacity(0.88))
+            .foregroundStyle(Accent.subtle(appearance))
             .lineLimit(1)
             .minimumScaleFactor(0.8)
         }
       }
+      .shadow(color: Accent.legibilityShadow(appearance), radius: 1.3, x: 0, y: 0.6)
       Spacer(minLength: 4)
       timing(value, size: 14)
+        .shadow(color: Accent.legibilityShadow(appearance), radius: 1.3, x: 0, y: 0.6)
     }
     .accessibilityElement(children: .combine)
     .accessibilityLabel(Text("自动重置" + (cond ?? "") + " " + value))
@@ -154,13 +158,15 @@ extension CalendarRoot {
             if let cond = line.condition {
               Text(cond)
                 .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(Accent.subtle(appearance).opacity(0.88))
+                .foregroundStyle(Accent.subtle(appearance))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             }
           }
+          .shadow(color: Accent.legibilityShadow(appearance), radius: 1.3, x: 0, y: 0.6)
           Spacer(minLength: 4)
           timing(line.value, size: 12.5)
+            .shadow(color: Accent.legibilityShadow(appearance), radius: 1.3, x: 0, y: 0.6)
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(line.title + (line.condition ?? "") + " " + line.value))
@@ -170,10 +176,10 @@ extension CalendarRoot {
   }
 
   private var cardFill: Color {
-    appearance == .dark ? Color.white.opacity(0.075) : Color.black.opacity(0.045)
+    appearance == .dark ? Color.black.opacity(0.24) : Color.black.opacity(0.055)
   }
   private var cardStroke: Color {
-    (appearance == .dark ? Color.white : Color.primary).opacity(appearance == .dark ? 0.14 : 0.10)
+    (appearance == .dark ? Color.white : Color.primary).opacity(appearance == .dark ? 0.24 : 0.12)
   }
   private func toggleTint(for action: Action, active: Bool) -> (
     glassTint: Color?, fill: Color, stroke: Color, iconBg: Color, iconFg: Color, statusDot: Color, statusFg: Color
@@ -181,48 +187,48 @@ extension CalendarRoot {
     let dark = appearance == .dark
     if !active {
       return (
-        glassTint: dark ? Color.white.opacity(0.03) : Color.white.opacity(0.08),
+        glassTint: dark ? Color.black.opacity(0.26) : Color.white.opacity(0.10),
         fill: cardFill,
         stroke: cardStroke,
-        iconBg: (dark ? Color.white : Color.primary).opacity(dark ? 0.10 : 0.07),
-        iconFg: (dark ? Color.white : Color.primary).opacity(dark ? 0.78 : 0.72),
-        statusDot: (dark ? Color.white : Color.primary).opacity(0.28),
-        statusFg: Accent.subtle(appearance).opacity(0.78)
+        iconBg: (dark ? Color.white : Color.primary).opacity(dark ? 0.14 : 0.08),
+        iconFg: (dark ? Color.white : Color.primary).opacity(dark ? 0.90 : 0.78),
+        statusDot: (dark ? Color.white : Color.primary).opacity(dark ? 0.56 : 0.34),
+        statusFg: Accent.subtle(appearance)
       )
     }
     switch action {
     case .lock:
       let accent = dark ? Accent.sun : Accent.gold
       return (
-        glassTint: accent.opacity(dark ? 0.24 : 0.18),
-        fill: accent.opacity(dark ? 0.18 : 0.14),
-        stroke: accent.opacity(dark ? 0.42 : 0.34),
-        iconBg: accent.opacity(dark ? 0.28 : 0.20),
-        iconFg: dark ? Color(red: 1.0, green: 0.90, blue: 0.62) : Accent.gold,
+        glassTint: accent.opacity(dark ? 0.28 : 0.20),
+        fill: accent.opacity(dark ? 0.24 : 0.15),
+        stroke: accent.opacity(dark ? 0.54 : 0.38),
+        iconBg: accent.opacity(dark ? 0.30 : 0.22),
+        iconFg: dark ? Color(red: 1.0, green: 0.92, blue: 0.66) : Accent.gold,
         statusDot: dark ? Accent.sun : Accent.gold,
-        statusFg: dark ? Color(red: 1.0, green: 0.89, blue: 0.60) : Accent.gold
+        statusFg: dark ? Color(red: 1.0, green: 0.91, blue: 0.64) : Accent.gold
       )
     case .contrast:
       let accent = dark ? Accent.pearl : Accent.blue
       return (
-        glassTint: accent.opacity(dark ? 0.20 : 0.16),
-        fill: accent.opacity(dark ? 0.16 : 0.12),
-        stroke: accent.opacity(dark ? 0.38 : 0.30),
-        iconBg: accent.opacity(dark ? 0.22 : 0.16),
+        glassTint: accent.opacity(dark ? 0.24 : 0.18),
+        fill: accent.opacity(dark ? 0.20 : 0.14),
+        stroke: accent.opacity(dark ? 0.48 : 0.34),
+        iconBg: accent.opacity(dark ? 0.26 : 0.18),
         iconFg: dark ? .white : Accent.blue,
         statusDot: dark ? .white : Accent.blue,
-        statusFg: dark ? Color.white.opacity(0.92) : Accent.blue
+        statusFg: dark ? .white : Accent.blue
       )
     default:
       let accent = dark ? Accent.sky : Accent.blue
       return (
-        glassTint: accent.opacity(dark ? 0.24 : 0.18),
-        fill: accent.opacity(dark ? 0.19 : 0.13),
-        stroke: accent.opacity(dark ? 0.44 : 0.32),
-        iconBg: accent.opacity(dark ? 0.26 : 0.18),
-        iconFg: dark ? Color(red: 0.78, green: 0.92, blue: 1.0) : Accent.blue,
+        glassTint: accent.opacity(dark ? 0.28 : 0.20),
+        fill: accent.opacity(dark ? 0.24 : 0.15),
+        stroke: accent.opacity(dark ? 0.54 : 0.36),
+        iconBg: accent.opacity(dark ? 0.30 : 0.20),
+        iconFg: dark ? Color(red: 0.82, green: 0.94, blue: 1.0) : Accent.blue,
         statusDot: dark ? Accent.sky : Accent.blue,
-        statusFg: dark ? Color(red: 0.76, green: 0.91, blue: 1.0) : Accent.blue
+        statusFg: dark ? Color(red: 0.80, green: 0.93, blue: 1.0) : Accent.blue
       )
     }
   }
@@ -265,11 +271,11 @@ extension CalendarRoot {
               .fill(tone.statusDot)
               .frame(width: 4, height: 4)
             Text(active ? "开启" : "关闭")
-              .font(.system(size: compact ? 9.2 : 9.8, weight: active ? .semibold : .regular))
+              .font(.system(size: compact ? 9.2 : 9.8, weight: active ? .semibold : .medium))
               .foregroundStyle(tone.statusFg)
           }
-          .shadow(color: .clear, radius: 0)
         }
+        .shadow(color: Accent.legibilityShadow(appearance), radius: 1.0, y: 0.5)
       }
       .frame(maxWidth: .infinity)
       .frame(height: tileH)
@@ -279,7 +285,7 @@ extension CalendarRoot {
         interactive: true,
         fallbackFill: tone.fill,
         fallbackStroke: tone.stroke,
-        fallbackLineWidth: active ? 0.85 : 0.6)
+        fallbackLineWidth: active ? 0.85 : 0.65)
       .shadow(color: .clear, radius: 0)
       .contentShape(shape)
     }
@@ -289,52 +295,54 @@ extension CalendarRoot {
   }
   private func bentoActionTile(_ action: Action, _ title: String, _ subtitle: String?) -> some View {
     let dark = appearance == .dark
+    let narrow = compact && contentW < 275
     let radius: CGFloat = compact ? 14 : 16
     let tileH: CGFloat = compact ? 46 : 60
     let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-    let iconBg = (dark ? Accent.sky : Accent.blue).opacity(dark ? 0.16 : 0.10)
-    let iconFg = dark ? Color(red: 0.78, green: 0.92, blue: 1.0) : Accent.blue
+    let iconBg = (dark ? Accent.sky : Accent.blue).opacity(dark ? 0.22 : 0.12)
+    let iconFg = dark ? Color(red: 0.82, green: 0.94, blue: 1.0) : Accent.blue
     return Button {
       model.send(action)
     } label: {
-      HStack(spacing: compact ? 7 : 10) {
+      HStack(spacing: narrow ? 5 : (compact ? 7 : 10)) {
         ZStack {
           Circle()
             .fill(iconBg)
             .overlay(Circle().strokeBorder(iconFg.opacity(0.24), lineWidth: 0.5))
           Image(systemName: settingsIcon(action))
-            .font(.system(size: compact ? 11.2 : 13.5, weight: .semibold))
+            .font(.system(size: narrow ? 10 : (compact ? 11.2 : 13.5), weight: .semibold))
             .foregroundStyle(iconFg)
         }
-        .frame(width: compact ? 23 : 30, height: compact ? 23 : 30)
+        .frame(width: narrow ? 20 : (compact ? 23 : 30), height: narrow ? 20 : (compact ? 23 : 30))
         .shadow(color: .clear, radius: 0)
         VStack(alignment: .leading, spacing: compact ? 0.5 : 2) {
           Text(title)
-            .font(.system(size: compact ? 11.4 : 12.5, weight: .medium))
+            .font(.system(size: narrow ? 10.6 : (compact ? 11.4 : 12.5), weight: .medium))
             .foregroundStyle(textColor)
             .lineLimit(1)
-            .minimumScaleFactor(0.8)
+            .minimumScaleFactor(0.75)
           if let subtitle {
             Text(subtitle)
-              .font(.system(size: compact ? 9.1 : 10, weight: .regular))
+              .font(.system(size: narrow ? 8.6 : (compact ? 9.1 : 10), weight: .regular))
               .monospacedDigit()
               .foregroundStyle(Accent.subtle(appearance))
               .lineLimit(1)
-              .minimumScaleFactor(0.8)
+              .minimumScaleFactor(0.75)
           }
         }
+        .shadow(color: Accent.legibilityShadow(appearance), radius: 1.0, y: 0.5)
         Spacer(minLength: 0)
       }
-      .padding(.horizontal, compact ? 9 : 12)
+      .padding(.horizontal, narrow ? 6 : (compact ? 9 : 12))
       .frame(maxWidth: .infinity)
       .frame(height: tileH)
       .nativeGlass(
         in: shape,
-        tint: dark ? Color.white.opacity(0.03) : Color.white.opacity(0.08),
+        tint: dark ? Color.black.opacity(0.26) : Color.white.opacity(0.10),
         interactive: true,
         fallbackFill: cardFill,
         fallbackStroke: cardStroke,
-        fallbackLineWidth: 0.6)
+        fallbackLineWidth: 0.65)
       .shadow(color: .clear, radius: 0)
       .contentShape(shape)
     }
@@ -343,32 +351,34 @@ extension CalendarRoot {
   }
   private func bentoExitControl(compactMode: Bool) -> some View {
     let dark = appearance == .dark
-    let tint = (dark ? Accent.coral : Accent.destructive).opacity(dark ? 0.22 : 0.16)
-    let fill = (dark ? Accent.coral : Accent.destructive).opacity(dark ? 0.15 : 0.10)
-    let stroke = (dark ? Accent.coral : Accent.destructive).opacity(dark ? 0.34 : 0.24)
-    let fg = dark ? Color(red: 1.0, green: 0.78, blue: 0.74) : Accent.destructive
+    let narrow = compactMode && contentW < 275
+    let tint = (dark ? Color(red: 0.72, green: 0.22, blue: 0.20) : Accent.destructive).opacity(dark ? 0.34 : 0.18)
+    let fill = (dark ? Color(red: 0.62, green: 0.18, blue: 0.16) : Accent.destructive).opacity(dark ? 0.30 : 0.12)
+    let stroke = (dark ? Accent.coral : Accent.destructive).opacity(dark ? 0.48 : 0.28)
+    let fg = dark ? Color(red: 1.0, green: 0.84, blue: 0.80) : Accent.destructive
     return Button {
       model.send(.go(.exit))
     } label: {
       Group {
         if compactMode {
           // Compact coral-tinted Liquid Glass exit tile with icon + label aligned to the 46pt row.
-          HStack(spacing: 4) {
+          HStack(spacing: narrow ? 2.5 : 4) {
             Image(systemName: "rectangle.portrait.and.arrow.right")
-              .font(.system(size: 11, weight: .semibold))
+              .font(.system(size: narrow ? 10 : 11, weight: .semibold))
             Text("退出")
-              .font(.system(size: 11.5, weight: .medium))
+              .font(.system(size: narrow ? 10.6 : 11.5, weight: .medium))
           }
           .foregroundStyle(fg)
-          .shadow(color: .clear, radius: 0)
-          .frame(width: 68, height: 46)
+          .shadow(color: Accent.legibilityShadow(appearance), radius: 1.0, y: 0.5)
+          .frame(width: narrow ? 56 : 68, height: 46)
           .nativeGlass(
             in: RoundedRectangle(cornerRadius: 14, style: .continuous),
             tint: tint,
             interactive: true,
             fallbackFill: fill,
             fallbackStroke: stroke,
-            fallbackLineWidth: 0.65)
+            fallbackLineWidth: 0.7)
+          .shadow(color: .clear, radius: 0)
           .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         } else {
           // Balanced centered capsule in expanded 344×322 settings (no clunky full-width banner).
@@ -379,7 +389,7 @@ extension CalendarRoot {
               .font(.system(size: 12, weight: .medium))
           }
           .foregroundStyle(fg)
-          .shadow(color: .clear, radius: 0)
+          .shadow(color: Accent.legibilityShadow(appearance), radius: 1.0, y: 0.5)
           .frame(width: 136, height: 34)
           .nativeGlass(
             in: Capsule(),
@@ -387,7 +397,8 @@ extension CalendarRoot {
             interactive: true,
             fallbackFill: fill,
             fallbackStroke: stroke,
-            fallbackLineWidth: 0.65)
+            fallbackLineWidth: 0.7)
+          .shadow(color: .clear, radius: 0)
           .contentShape(Capsule())
         }
       }
@@ -424,15 +435,16 @@ extension CalendarRoot {
         .frame(width: contentW)
         Spacer(minLength: 6)
         settingsLegend
-          .padding(.horizontal, 12)
+          .padding(.horizontal, contentW < 275 ? 9 : 12)
           .frame(height: 22)
           .nativeGlass(
             in: Capsule(),
-            tint: appearance == .dark ? Color.white.opacity(0.02) : Color.white.opacity(0.08),
+            tint: appearance == .dark ? Color.black.opacity(0.28) : Color.white.opacity(0.10),
             interactive: false,
             fallbackFill: cardFill,
             fallbackStroke: cardStroke,
-            fallbackLineWidth: 0.5)
+            fallbackLineWidth: 0.6)
+          .frame(maxWidth: contentW)
           .shadow(color: .clear, radius: 0)
           .padding(.bottom, 6)
       } else {
@@ -457,19 +469,21 @@ extension CalendarRoot {
         bentoExitControl(compactMode: false)
         Spacer(minLength: 10)
         settingsLegend
-          .padding(.horizontal, 13)
+          .padding(.horizontal, contentW < 275 ? 9 : 13)
           .frame(height: 24)
           .nativeGlass(
             in: Capsule(),
-            tint: appearance == .dark ? Color.white.opacity(0.02) : Color.white.opacity(0.08),
+            tint: appearance == .dark ? Color.black.opacity(0.28) : Color.white.opacity(0.10),
             interactive: false,
             fallbackFill: cardFill,
             fallbackStroke: cardStroke,
-            fallbackLineWidth: 0.5)
+            fallbackLineWidth: 0.6)
+          .frame(maxWidth: contentW)
           .shadow(color: .clear, radius: 0)
         Text("北京时间 · 仅读取公开公告")
           .font(.system(size: 10.2, weight: .regular))
-          .foregroundStyle(Accent.subtle(appearance).opacity(0.76))
+          .foregroundStyle(Accent.subtle(appearance).opacity(0.90))
+          .shadow(color: Accent.legibilityShadow(appearance), radius: 1.1, x: 0, y: 0.5)
           .padding(.top, 7)
           .padding(.bottom, 10)
           .opacity(Double(max(0, (model.expansion - 0.45) / 0.55)))
@@ -477,7 +491,7 @@ extension CalendarRoot {
     }.frame(height: max(1, model.currentHeight - 42), alignment: .top)
   }
   private var settingsLegend: some View {
-    HStack(spacing: 5) {
+    HStack(spacing: contentW < 275 ? 3.5 : 5) {
       Marker(provider: .codex, secondary: false, size: 6.2)
       Text("自动")
       Text("·").opacity(0.45)
@@ -491,10 +505,12 @@ extension CalendarRoot {
         .font(.system(size: 9.6, weight: .medium))
         .monospacedDigit()
     }
-    .font(.system(size: 9.8, weight: .medium))
+    .font(.system(size: contentW < 275 ? 8.8 : 9.8, weight: .medium))
     .lineLimit(1)
-    .fixedSize(horizontal: true, vertical: true)
+    .minimumScaleFactor(0.72)
+    .allowsTightening(true)
     .foregroundStyle(Accent.subtle(appearance))
+    .shadow(color: Accent.legibilityShadow(appearance), radius: 1.0, x: 0, y: 0.5)
   }
   var refreshStatus: String {
     if ui.busy { return "更新中" }
@@ -526,10 +542,12 @@ extension CalendarRoot {
         .accessibilityHidden(true)
       Text("确定退出日历？")
         .font(.system(size: 15.5, weight: .semibold))
+        .shadow(color: Accent.legibilityShadow(appearance), radius: 1.4, x: 0, y: 0.7)
         .padding(.top, 9)
       Text("退出后会暂停提醒")
         .font(.system(size: 12.5, weight: .regular))
         .foregroundStyle(Accent.subtle(appearance))
+        .shadow(color: Accent.legibilityShadow(appearance), radius: 1.2, x: 0, y: 0.6)
         .padding(.top, 4)
       Spacer()
       GlassGroup(spacing: 12) {
@@ -607,7 +625,7 @@ private struct BentoTileHoverBody: View {
           .allowsHitTesting(false)
       )
       .scaleEffect(configuration.isPressed && !still && !useNative ? 0.975 : 1)
-      .overlay(PointingHandCursor(active: enabled))
+      .pointingHandCursor(active: enabled)
       .onHover { hover = $0 }
       .animation(still ? nil : .easeOut(duration: 0.13), value: hover)
       .animation(still || useNative ? nil : .easeOut(duration: 0.10), value: configuration.isPressed)

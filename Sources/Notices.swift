@@ -8,6 +8,56 @@ let noReset = "暂无下次重置预告"
 enum PlanCondition {
   /// Extracts a concise plan/tier restriction label like "(Plus以上)" or "(Pro以上)"
   /// from structured upstream audience/scope fields. Returns nil when unrestricted or unspecified.
+  private static func isASCIIWord(_ byte: UInt8) -> Bool {
+    (byte >= 97 && byte <= 122) || (byte >= 48 && byte <= 57) || byte == 95
+  }
+  private static func containsWord(_ lower: String, _ word: String) -> Bool {
+    let haystack = Array(lower.utf8)
+    let needle = Array(word.utf8)
+    guard !needle.isEmpty, haystack.count >= needle.count else { return false }
+    let lastStart = haystack.count - needle.count
+    var i = 0
+    while i <= lastStart {
+      if haystack[i] == needle[0] {
+        var matched = true
+        for j in 1..<needle.count where haystack[i + j] != needle[j] {
+          matched = false
+          break
+        }
+        if matched {
+          let beforeOK = i == 0 || !isASCIIWord(haystack[i - 1])
+          let end = i + needle.count
+          let afterOK = end == haystack.count || !isASCIIWord(haystack[end])
+          if beforeOK && afterOK { return true }
+        }
+      }
+      i += 1
+    }
+    return false
+  }
+  private static func containsPro500(_ lower: String) -> Bool {
+    let bytes = Array(lower.utf8)
+    let pro = Array("pro".utf8)
+    let n500 = Array("500".utf8)
+    guard bytes.count >= 6 else { return false }
+    var i = 0
+    while i <= bytes.count - 6 {
+      if bytes[i] == pro[0], bytes[i + 1] == pro[1], bytes[i + 2] == pro[2],
+        i == 0 || !isASCIIWord(bytes[i - 1])
+      {
+        var j = i + 3
+        while j < bytes.count && (bytes[j] == 32 || bytes[j] == 9) { j += 1 }
+        if j + 3 <= bytes.count, bytes[j] == n500[0], bytes[j + 1] == n500[1],
+          bytes[j + 2] == n500[2], j + 3 == bytes.count || !isASCIIWord(bytes[j + 3])
+        {
+          return true
+        }
+      }
+      i += 1
+    }
+    return false
+  }
+
   static func label(from raw: String?) -> String? {
     guard let text = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else {
       return nil
@@ -21,12 +71,12 @@ enum PlanCondition {
       return nil
     }
     let hasPaid = lower.contains("paid") || text.contains("付费")
-    let hasGo = lower.range(of: #"\bgo\b"#, options: .regularExpression) != nil
-    let hasPlus = lower.range(of: #"\bplus\b"#, options: .regularExpression) != nil
-    let hasPro500 = lower.range(of: #"\bpro\s*500\b"#, options: .regularExpression) != nil
-    let hasPro = lower.range(of: #"\bpro\b"#, options: .regularExpression) != nil
-    let hasUltra = lower.range(of: #"\bultra\b"#, options: .regularExpression) != nil
-    let hasBusiness = lower.range(of: #"\bbusiness\b"#, options: .regularExpression) != nil
+    let hasGo = containsWord(lower, "go")
+    let hasPlus = containsWord(lower, "plus")
+    let hasPro500 = containsPro500(lower)
+    let hasPro = containsWord(lower, "pro")
+    let hasUltra = containsWord(lower, "ultra")
+    let hasBusiness = containsWord(lower, "business")
     if (lower.contains("all antigravity") || lower.contains("for all")) && !hasPaid {
       return nil
     }
@@ -122,10 +172,10 @@ struct Feed: Codable {
   var sourceCheck: Date?
   mutating func sort() {
     var meta = [String: (String?, String?)]()
-    for e in events {
-      if e.scope != nil || e.actionHint != nil {
-        meta["\(e.published.ticks)|\(e.kind.rawValue)|\(e.status.rawValue)"] = (e.scope, e.actionHint)
-      }
+    for e in events where e.scope != nil || e.actionHint != nil {
+      let key = "\(e.published.ticks)|\(e.kind.rawValue)|\(e.status.rawValue)"
+      let existing = meta[key]
+      meta[key] = (existing?.0 ?? e.scope, existing?.1 ?? e.actionHint)
     }
     var rows = events.map(\.bridge)
     if rows.withUnsafeMutableBufferPointer({ rc_sort($0.baseAddress, $0.count) }) == 1 {
@@ -235,27 +285,34 @@ enum CodexForecast {
     let sec = Int(floor(date.timeIntervalSince1970))
     return sec % 60 == 59 ? Date(timeIntervalSince1970: Double(sec + 1)) : date
   }
-  private static func inRange(_ date: Date) -> Bool {
-    (-62_135_625_600...253_402_300_800).contains(date.timeIntervalSince1970)
-  }
-  /// Parses `official_signal` (preferred) or `teased_window` from `https://codex-reset.com/api/forecast`.
-  /// Returns `nil` only when the payload itself is malformed; returns `Notice??` wrapped via Result/struct.
-  static func parse(_ data: Data) -> (ok: Bool, notice: Notice?) {
+  /// Parses `official_signal` (preferred) or `teased_window`, plus confirmed `last_reset_at`
+  /// from `https://codex-reset.com/api/forecast`.
+  /// Returns `ok == false` only when the payload itself is malformed.
+  static func parse(_ data: Data) -> (ok: Bool, notice: Notice?, lastReset: Notice?) {
     typealias Object = [String: Any]
     guard let root = try? JSONSerialization.jsonObject(with: data) as? Object,
       root["probabilities"] is Object || root["mode"] is String
-    else { return (false, nil) }
-    let lastReset: Date? = (root["last_reset_at"] as? String).flatMap(Beijing.parse)
+    else { return (false, nil, nil) }
+    let lastResetDate: Date? = (root["last_reset_at"] as? String).flatMap(Beijing.parse).flatMap {
+      Beijing.isValidDate($0) ? $0 : nil
+    }
+    let confirmedLastReset: Notice? = lastResetDate.map { at in
+      Notice(
+        kind: .auto, status: .confirmed, published: at, start: nil, end: at,
+        deadline: false, dayOnly: false, approximate: false)
+    }
     func extract(_ key: String, requireDeadline: Bool) -> Notice? {
       guard let sig = root[key] as? Object,
-        let atStr = sig["at"] as? String, let published = Beijing.parse(atStr), inRange(published),
+        let atStr = sig["at"] as? String, let published = Beijing.parse(atStr),
+        Beijing.isValidDate(published),
         let window = sig["window"] as? Object,
-        let endStr = window["end_at"] as? String, let rawEnd = Beijing.parse(endStr), inRange(rawEnd)
+        let endStr = window["end_at"] as? String, let rawEnd = Beijing.parse(endStr),
+        Beijing.isValidDate(rawEnd)
       else { return nil }
       if requireDeadline, let kind = window["target_kind"] as? String, kind != "deadline" {
         return nil
       }
-      if let lastReset, lastReset >= published { return nil }
+      if let lastResetDate, lastResetDate >= published { return nil }
       let end = roundedDeadline(rawEnd)
       guard end > published else { return nil }
       return Notice(
@@ -263,12 +320,12 @@ enum CodexForecast {
         deadline: true, dayOnly: false, approximate: false)
     }
     if let official = extract("official_signal", requireDeadline: true) {
-      return (true, official)
+      return (true, official, confirmedLastReset)
     }
     if let teased = extract("teased_window", requireDeadline: false) {
-      return (true, teased)
+      return (true, teased, confirmedLastReset)
     }
-    return (true, nil)
+    return (true, nil, confirmedLastReset)
   }
 }
 
@@ -276,8 +333,10 @@ struct Cache: Codable {
   var feed: Feed?
   var attempt, success: Date?
   var tag, error: String?
-  // Optional forecast window from codex-reset.com/api/forecast used when whenreset.cn omits a deadline.
+  // Optional forecast window & confirmed last_reset_at from codex-reset.com/api/forecast
+  // used when whenreset.cn omits a deadline or lags behind marking a reset confirmed.
   var forecast: Notice?
+  var forecastLastReset: Notice?
   var forecastAttempt: Date?
   mutating func apply(_ result: Reply, _ now: Date) {
     attempt = now
@@ -303,14 +362,15 @@ struct Snapshot {
   let wake: Date
   var headline: String { reset?.timing(now) ?? noReset }
   var latestID: String? {
-    let eventLatest = eventsList.first
-    if let r = reset, eventLatest == nil || r.published > eventLatest!.published {
-      return "\(r.published.ticks)|\(r.kind.rawValue)|\(r.eventTime.ticks)|\(r.status.rawValue)"
-    }
-    guard let latest = eventLatest else { return nil }
+    var candidates = [Notice]()
+    if let first = eventsList.first { candidates.append(first) }
+    if let r = reset { candidates.append(r) }
+    if let lr = confirmedBackup { candidates.append(lr) }
+    guard let latest = candidates.max(by: { $0.published < $1.published }) else { return nil }
     return "\(latest.published.ticks)|\(latest.kind.rawValue)|\(latest.eventTime.ticks)|\(latest.status.rawValue)"
   }
   private let eventsList: [Notice]
+  private let confirmedBackup: Notice?
   init(_ cache: Cache, _ now: Date) {
     self.now = now
     today = Day(now)
@@ -340,12 +400,34 @@ struct Snapshot {
         days[day, default: Entries()].card = n
       }
     }
+    // Backfill confirmed reset timestamp from codex-reset.com when whenreset.cn lags behind
+    // upgrading a reset from "announced" (undated) to "confirmed".
+    var addedBackup: Notice?
+    if let lr = cache.forecastLastReset, lr.published <= now.addingTimeInterval(600) {
+      let day = Day(lr.eventTime)
+      let alreadyConfirmed = events.contains {
+        $0.kind == .auto && $0.status == .confirmed
+          && abs($0.eventTime.timeIntervalSince(lr.eventTime)) < 12 * 3600
+      }
+      if !alreadyConfirmed && days[day]?.auto == nil {
+        var merged = lr
+        if let match = events.first(where: {
+          $0.kind == .auto && abs($0.published.timeIntervalSince(lr.published)) < 6 * 3600
+        }) {
+          merged.scope = merged.scope ?? match.scope
+          merged.actionHint = merged.actionHint ?? match.actionHint
+        }
+        days[day, default: Entries()].auto = merged
+        addedBackup = merged
+      }
+    }
+    confirmedBackup = addedBackup
     // Supplement missing deadline with codex-reset.com forecast when no curated deadline exists
     // and no confirmed reset has landed at or after the forecast announcement.
     if resolvedReset == nil, let f = cache.forecast, let end = f.end, end > now {
       let superseded = events.contains {
         $0.kind == .auto && $0.status == .confirmed && $0.published >= f.published
-      }
+      } || (addedBackup.map { $0.published >= f.published } ?? false)
       if !superseded {
         resolvedReset = f
         let day = Day(f.eventTime)
@@ -381,14 +463,10 @@ struct GeminiNotice: Codable, Equatable {
     if clean.count > 14 { return "Antigravity" }
     return clean
   }
-  var summaryTitle: String { "自动重置" }
   var conditionLabel: String? { PlanCondition.label(from: scope) }
   var timeLabel: String {
     let day = Day(published)
     return "\(day.month)月\(day.day)日 \(Beijing.time(published))"
-  }
-  var historyValue: String {
-    historyValue(now: .distantFuture)
   }
   var actionLabel: String? {
     ResetAction.label(title: title, quote: "", published: published, kind: .auto)
@@ -421,9 +499,7 @@ struct GeminiFeed: Codable, Equatable {
       let iso = (row["iso"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
       let dateStr = (row["date"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
       let published: Date? = Beijing.parse(iso) ?? Day(dateStr)?.midnight
-      guard let ts = published,
-        (-62_135_625_600...253_402_300_800).contains(ts.timeIntervalSince1970)
-      else { continue }
+      guard let ts = published, Beijing.isValidDate(ts) else { continue }
       let rawKind = (row["kind"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "reset"
       // Only keep actual quota reset events; skip limit/efficiency adjustment announcements.
       guard rawKind != "limit" else { continue }
@@ -455,9 +531,7 @@ enum AntigravityBackup {
     guard kind == "quota_reset" else { return (true, nil) }
     let scope = (latest["scope"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     let iso = (latest["announcedAt"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-    guard let ts = Beijing.parse(iso),
-      (-62_135_625_600...253_402_300_800).contains(ts.timeIntervalSince1970)
-    else { return (false, nil) }
+    guard let ts = Beijing.parse(iso), Beijing.isValidDate(ts) else { return (false, nil) }
     let titleObj = latest["title"] as? Object
     let title = ((titleObj?["zh"] as? String) ?? (titleObj?["en"] as? String) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
     let author = (latest["author"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

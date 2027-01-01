@@ -8,8 +8,8 @@
     <key>CFBundleExecutable</key><string>CodexResetCalendar</string>
     <key>CFBundleIconFile</key><string>Calendar.icns</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleVersion</key><string>3500</string>
-    <key>CFBundleShortVersionString</key><string>3.5.0</string>
+    <key>CFBundleVersion</key><string>3501</string>
+    <key>CFBundleShortVersionString</key><string>3.5.1</string>
     <key>LSMinimumSystemVersion</key><string>13.0</string>
     <key>LSUIElement</key><true/>
     <key>LSMultipleInstancesProhibited</key><true/>

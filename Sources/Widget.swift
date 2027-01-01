@@ -13,6 +13,13 @@ final class DesktopPanel: NSPanel {
   override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
     frameRect
   }
+  func cancelDrag() {
+    if grabOffset != nil {
+      grabOffset = nil
+      PointingHandTracker.shared.isDragging = false
+    }
+    consumedClick = false
+  }
   override func sendEvent(_ event: NSEvent) {
     guard let calendar else {
       super.sendEvent(event)
@@ -32,7 +39,9 @@ final class DesktopPanel: NSPanel {
         return
       }
       if calendar.ui.canDrag(x: point.x, fromTop: frame.height - point.y) {
+        calendar.settleVisibilityAnimation()
         grabOffset = point
+        PointingHandTracker.shared.isDragging = true
         NSCursor.closedHand.set()
         return
       }
@@ -51,17 +60,25 @@ final class DesktopPanel: NSPanel {
       if grabOffset != nil {
         grabOffset = nil
         calendar.finishDrag()
-        NSCursor.arrow.set()
+        PointingHandTracker.shared.isDragging = false
         return
       }
+    case .mouseMoved, .cursorUpdate:
+      super.sendEvent(event)
+      if grabOffset == nil {
+        PointingHandTracker.shared.applyCurrent(force: event.type == .cursorUpdate)
+      }
+      return
+    case .mouseExited:
+      super.sendEvent(event)
+      if !NSPointInRect(NSEvent.mouseLocation, frame) {
+        PointingHandTracker.shared.clearAll()
+      }
+      return
     default: break
     }
     super.sendEvent(event)
   }
-}
-
-enum CalendarMotion {
-  static let resizeDuration: TimeInterval = 0.24
 }
 
 struct HostedCalendar: View {
@@ -73,16 +90,18 @@ final class CalendarHost: NSHostingView<HostedCalendar> {
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
-// Glossy curved bubble Liquid Glass (_variant = 11) with a light black tint (0.22).
+// Glossy curved bubble Liquid Glass (_variant = 11) with smoked dark tints for strong contrast
+// over both pale and dark wallpapers, while preserving optical refraction.
 // Guarded by selector lookup so unsupported OS builds fall back cleanly to public `.clear`.
 enum CalendarGlass {
   static let corner: CGFloat = 27
-  static let tintAlpha: CGFloat = 0.22
-  static let normalShade: CGFloat = 0.18
-  static let extraShade: CGFloat = 0.36
+  static let tintAlpha: CGFloat = 0.38
+  static let extraTintAlpha: CGFloat = 0.56
+  static let normalShade: CGFloat = 0.34
+  static let extraShade: CGFloat = 0.54
   static let clearVariant = 11
   static let regularVariant = 1
-  static let specularRimOpacity: Float = 0.30
+  static let specularRimOpacity: Float = 0.24
   static func applyVariant(_ value: Int, to view: NSView) {
     let setter = NSSelectorFromString("set_variant:")
     if view.responds(to: setter) {
@@ -95,18 +114,23 @@ enum CalendarGlass {
   }
   // Dial back the bright top/bottom specular rim layer ("@3") built by NSGlassEffectView
   // while preserving the curved bubble refraction and silhouette. Safe no-op if renamed.
-  @MainActor static func softenSpecularRim(in view: NSView, opacity: Float) {
-    guard let root = view.layer else { return }
-    func walk(_ layer: CALayer) {
-      if layer.name == "@3", layer.opacity != opacity {
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        layer.opacity = opacity
-        CATransaction.commit()
+  @MainActor static func findSpecularRim(in view: NSView) -> CALayer? {
+    guard let root = view.layer else { return nil }
+    func walk(_ layer: CALayer) -> CALayer? {
+      if layer.name == "@3" { return layer }
+      for sub in layer.sublayers ?? [] {
+        if let found = walk(sub) { return found }
       }
-      for sub in layer.sublayers ?? [] { walk(sub) }
+      return nil
     }
-    walk(root)
+    return walk(root)
+  }
+  @MainActor static func applySpecularRimOpacity(_ opacity: Float, to layer: CALayer) {
+    guard layer.opacity != opacity else { return }
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    layer.opacity = opacity
+    CATransaction.commit()
   }
 }
 
@@ -124,13 +148,22 @@ final class CalendarContainer: NSView {
 }
 
 final class CalendarSurface: NSView {
+  private struct AppearanceKey: Equatable {
+    let deeper: Bool
+    let reduceTransparency: Bool
+    let increaseContrast: Bool
+    let reduceMotion: Bool
+  }
   let glass: NSView
   let host: CalendarHost
   private(set) var dimming: NSView?
   private var lastAccessible = false
+  private var lastAppearanceKey: AppearanceKey?
+  private weak var rimLayer: CALayer?
   private var visibilityToken = 0
   private(set) var isHiding = false
   private var restingOrigin: CGPoint?
+  private var panelTracking: NSTrackingArea?
   override var isOpaque: Bool { false }
 
   init(rect: NSRect, host: CalendarHost) {
@@ -166,6 +199,7 @@ final class CalendarSurface: NSView {
 
   override func viewDidMoveToWindow() {
     super.viewDidMoveToWindow()
+    rimLayer = nil
     refreshRim()
     DispatchQueue.main.async { [weak self] in self?.refreshRim() }
   }
@@ -173,10 +207,33 @@ final class CalendarSurface: NSView {
     super.layout()
     refreshRim()
   }
+  override func updateTrackingAreas() {
+    if let panelTracking { removeTrackingArea(panelTracking) }
+    let area = NSTrackingArea(
+      rect: bounds,
+      options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+      owner: self, userInfo: nil)
+    addTrackingArea(area)
+    panelTracking = area
+    super.updateTrackingAreas()
+  }
+  override func mouseExited(with event: NSEvent) {
+    if let window, !NSPointInRect(NSEvent.mouseLocation, window.frame) {
+      PointingHandTracker.shared.clearAll()
+    }
+    super.mouseExited(with: event)
+  }
   private func refreshRim() {
     guard #available(macOS 26.0, *), glass is NSGlassEffectView else { return }
-    CalendarGlass.softenSpecularRim(
-      in: glass, opacity: lastAccessible ? 1.0 : CalendarGlass.specularRimOpacity)
+    let target: Float = lastAccessible ? 1.0 : CalendarGlass.specularRimOpacity
+    if let cached = rimLayer, cached.superlayer != nil {
+      CalendarGlass.applySpecularRimOpacity(target, to: cached)
+      return
+    }
+    if let found = CalendarGlass.findSpecularRim(in: glass) {
+      rimLayer = found
+      CalendarGlass.applySpecularRimOpacity(target, to: found)
+    }
   }
 
   private func menuAnchorTransform(
@@ -199,7 +256,24 @@ final class CalendarSurface: NSView {
     return t
   }
 
+  func settleVisibilityAnimation(on panel: NSPanel) {
+    guard restingOrigin != nil || isHiding else { return }
+    visibilityToken += 1
+    isHiding = false
+    restingOrigin = nil
+    layer?.removeAnimation(forKey: "visibility")
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    layer?.transform = CATransform3DIdentity
+    CATransaction.commit()
+    NSAnimationContext.runAnimationGroup { ctx in
+      ctx.duration = 0
+      panel.animator().alphaValue = 1
+    }
+  }
+
   func resetPresentation(on panel: NSPanel) {
+    (panel as? DesktopPanel)?.cancelDrag()
     visibilityToken += 1
     isHiding = false
     layer?.removeAllAnimations()
@@ -208,15 +282,21 @@ final class CalendarSurface: NSView {
     layer?.transform = CATransform3DIdentity
     CATransaction.commit()
     if let origin = restingOrigin {
-      panel.setFrameOrigin(origin)
+      NSAnimationContext.runAnimationGroup { ctx in
+        ctx.duration = 0
+        panel.animator().setFrameOrigin(origin)
+        panel.animator().alphaValue = 1
+      }
       restingOrigin = nil
+    } else {
+      panel.alphaValue = 1
     }
-    panel.alphaValue = 1
   }
 
   func present(on panel: NSPanel, level: NSWindow.Level, anchorScreenX: CGFloat?) {
     visibilityToken += 1
-    let wasHidden = !panel.isVisible || isHiding
+    let wasHiding = isHiding
+    let wasHidden = !panel.isVisible || wasHiding
     isHiding = false
     panel.level = level
     refreshRim()
@@ -234,34 +314,40 @@ final class CalendarSurface: NSView {
           ctx.duration = 0.16
           ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.16, 1.0, 0.30, 1.0)
           panel.animator().alphaValue = 1
-          panel.animator().setFrame(NSRect(origin: targetOrigin, size: panel.frame.size), display: true)
+          panel.animator().setFrame(NSRect(origin: targetOrigin, size: panel.frame.size), display: false)
         }
       }
       return
     }
+    let fromTransform: CATransform3D =
+      wasHiding
+      ? (layer.presentation()?.transform ?? layer.transform)
+      : menuAnchorTransform(
+        anchorScreenX: anchorScreenX, panelFrame: panel.frame, scaleX: 0.84, scaleY: 0.78, lift: 0)
     layer.removeAllAnimations()
-    let startTransform = menuAnchorTransform(
-      anchorScreenX: anchorScreenX, panelFrame: panel.frame, scaleX: 0.84, scaleY: 0.78, lift: 0)
+    if !wasHiding {
+      NSAnimationContext.runAnimationGroup { ctx in
+        ctx.duration = 0
+        panel.animator().setFrameOrigin(CGPoint(x: targetOrigin.x, y: targetOrigin.y + 10))
+        panel.animator().alphaValue = 0
+      }
+    }
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    layer.transform = startTransform
-    panel.setFrameOrigin(CGPoint(x: targetOrigin.x, y: targetOrigin.y + 10))
-    panel.alphaValue = 0
+    layer.transform = fromTransform
     CATransaction.commit()
     panel.orderFrontRegardless()
     // Ensure SDF specular rim layer is softened right as the window becomes visible.
     refreshRim()
 
     let spring = CASpringAnimation(keyPath: "transform")
-    spring.fromValue = startTransform
+    spring.fromValue = fromTransform
     spring.toValue = CATransform3DIdentity
     spring.mass = 0.82
     spring.stiffness = 380
     spring.damping = 34
     spring.initialVelocity = 0
     spring.duration = min(0.38, spring.settlingDuration)
-    spring.fillMode = .forwards
-    spring.isRemovedOnCompletion = false
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     layer.transform = CATransform3DIdentity
@@ -273,7 +359,7 @@ final class CalendarSurface: NSView {
       ctx.duration = 0.24
       ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.16, 1.0, 0.30, 1.0)
       panel.animator().alphaValue = 1
-      panel.animator().setFrame(NSRect(origin: targetOrigin, size: panel.frame.size), display: true)
+      panel.animator().setFrame(NSRect(origin: targetOrigin, size: panel.frame.size), display: false)
     }, completionHandler: { [weak self] in
       MainActor.assumeIsolated {
         guard let self, self.visibilityToken == token else { return }
@@ -285,6 +371,8 @@ final class CalendarSurface: NSView {
   func dismiss(
     from panel: NSPanel, anchorScreenX: CGFloat?, completion: (@MainActor () -> Void)? = nil
   ) {
+    (panel as? DesktopPanel)?.cancelDrag()
+    PointingHandTracker.shared.clearAll()
     guard panel.isVisible else {
       resetPresentation(on: panel)
       completion?()
@@ -311,8 +399,6 @@ final class CalendarSurface: NSView {
     anim.toValue = endTransform
     anim.duration = 0.25
     anim.timingFunction = CAMediaTimingFunction(controlPoints: 0.42, 0.0, 0.82, 0.24)
-    anim.fillMode = .forwards
-    anim.isRemovedOnCompletion = false
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     layer.transform = endTransform
@@ -325,7 +411,7 @@ final class CalendarSurface: NSView {
       panel.animator().alphaValue = 0
       panel.animator().setFrame(
         NSRect(origin: CGPoint(x: originalOrigin.x, y: originalOrigin.y + 18), size: panel.frame.size),
-        display: true)
+        display: false)
     }, completionHandler: { [weak self] in
       MainActor.assumeIsolated {
         guard let self, self.visibilityToken == token else { return }
@@ -345,6 +431,14 @@ final class CalendarSurface: NSView {
   }
 
   func apply(deeper: Bool, reduceTransparency: Bool, increaseContrast: Bool, reduceMotion: Bool) {
+    let key = AppearanceKey(
+      deeper: deeper, reduceTransparency: reduceTransparency,
+      increaseContrast: increaseContrast, reduceMotion: reduceMotion)
+    if key == lastAppearanceKey {
+      refreshRim()
+      return
+    }
+    lastAppearanceKey = key
     let accessible = reduceTransparency || increaseContrast
     lastAccessible = accessible
     let theme: NSAppearance.Name? = accessible ? nil : .darkAqua
@@ -357,8 +451,9 @@ final class CalendarSurface: NSView {
     if glass.alphaValue != 1 { glass.alphaValue = 1 }
 
     if #available(macOS 26.0, *), let effect = glass as? NSGlassEffectView {
+      let targetTintAlpha = deeper ? CalendarGlass.extraTintAlpha : CalendarGlass.tintAlpha
       let tint: NSColor? =
-        accessible ? nil : NSColor.black.withAlphaComponent(CalendarGlass.tintAlpha)
+        accessible ? nil : NSColor.black.withAlphaComponent(targetTintAlpha)
       if effect.tintColor != tint { effect.tintColor = tint }
       if let current = CalendarGlass.currentVariant(of: effect) {
         let targetVariant = accessible ? CalendarGlass.regularVariant : CalendarGlass.clearVariant
@@ -426,8 +521,10 @@ final class CalendarModel: ObservableObject {
   private var spanStart: CFTimeInterval = 0
   private var spanFrom: CGFloat = 0
   private var spanTo: CGFloat = 0
-  private var spanDuration: TimeInterval = CalendarMotion.resizeDuration
+  private var spanDuration: TimeInterval = 0.25
   private var spanCompletion: (() -> Void)?
+  private var lastAppliedHeight: CGFloat = -1
+  private var lastAppliedWidth: CGFloat = -1
   weak var controller: CalendarController?
   var currentHeight: CGFloat {
     CGFloat(Span.week.height) + CGFloat(Span.month.height - Span.week.height) * expansion
@@ -440,13 +537,35 @@ final class CalendarModel: ObservableObject {
     gridSpan = state.span
   }
   var isHiding: Bool { surface?.isHiding ?? false }
-  func resetPanel(_ panel: NSPanel) { surface?.resetPresentation(on: panel) }
+  func settleVisibilityAnimation(on panel: NSPanel) {
+    surface?.settleVisibilityAnimation(on: panel)
+  }
+  func cancelSpan() {
+    guard animatingSpan || spanTimer != nil else { return }
+    spanTimer?.invalidate()
+    spanTimer = nil
+    spanCompletion = nil
+    animatingSpan = false
+    let target: CGFloat = display.state.span == .month ? 1 : 0
+    var tx = Transaction(animation: nil)
+    tx.disablesAnimations = true
+    withTransaction(tx) {
+      gridSpan = display.state.span
+      expansion = target
+    }
+    applySurfaceHeight(currentHeight, force: true)
+  }
+  func resetPanel(_ panel: NSPanel) {
+    cancelSpan()
+    surface?.resetPresentation(on: panel)
+  }
   func presentPanel(_ panel: NSPanel, level: NSWindow.Level, anchorScreenX: CGFloat?) {
     surface?.present(on: panel, level: level, anchorScreenX: anchorScreenX)
   }
   func dismissPanel(
     _ panel: NSPanel, anchorScreenX: CGFloat?, completion: (@MainActor () -> Void)? = nil
   ) {
+    cancelSpan()
     surface?.dismiss(from: panel, anchorScreenX: anchorScreenX, completion: completion)
   }
   func send(_ action: Action) { controller?.perform(action) }
@@ -463,7 +582,7 @@ final class CalendarModel: ObservableObject {
       var tx = Transaction(animation: nil)
       tx.disablesAnimations = true
       withTransaction(tx) { display = Display(state: state, data: data, gemini: nextGemini) }
-      applySurfaceHeight(currentHeight)
+      applySurfaceHeight(currentHeight, force: true)
       return
     }
     var transaction = Transaction(
@@ -493,7 +612,7 @@ final class CalendarModel: ObservableObject {
         gridSpan = state.span
         expansion = target
       }
-      applySurfaceHeight(currentHeight)
+      applySurfaceHeight(currentHeight, force: true)
       completion()
       return
     }
@@ -511,7 +630,8 @@ final class CalendarModel: ObservableObject {
       display = Display(state: state, data: data, gemini: nextGemini)
       gridSpan = .month
     }
-    let timer = Timer(timeInterval: 1.0 / 120.0, repeats: true) { [weak self] _ in
+    let fps = min(120, max(60, surface?.window?.screen?.maximumFramesPerSecond ?? 60))
+    let timer = Timer(timeInterval: 1.0 / Double(fps), repeats: true) { [weak self] _ in
       MainActor.assumeIsolated { self?.stepSpan() }
     }
     RunLoop.main.add(timer, forMode: .common)
@@ -520,7 +640,7 @@ final class CalendarModel: ObservableObject {
 
   private func stepSpan() {
     let raw = min(1.0, max(0.0, (CACurrentMediaTime() - spanStart) / spanDuration))
-    // Critically-damped quintic ease-out (zero overshoot, whisper-soft landing).
+    // Critically-damped quartic ease-out (zero overshoot, whisper-soft landing).
     let inv = 1.0 - raw
     let eased = 1.0 - inv * inv * inv * inv
     let value = spanFrom + (spanTo - spanFrom) * CGFloat(eased)
@@ -538,16 +658,21 @@ final class CalendarModel: ObservableObject {
         expansion = spanTo
         gridSpan = display.state.span
       }
-      applySurfaceHeight(currentHeight)
+      applySurfaceHeight(currentHeight, force: true)
       done?()
     }
   }
 
-  private func applySurfaceHeight(_ height: CGFloat) {
+  private func applySurfaceHeight(_ height: CGFloat, force: Bool = false) {
     guard let surface else { return }
+    let roundedH = height.rounded(.toNearestOrAwayFromZero)
+    let w = currentWidth
+    if !force && roundedH == lastAppliedHeight && w == lastAppliedWidth { return }
+    lastAppliedHeight = roundedH
+    lastAppliedWidth = w
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    surface.frame = NSRect(x: 0, y: 0, width: currentWidth, height: height.rounded(.toNearestOrAwayFromZero))
+    surface.frame = NSRect(x: 0, y: 0, width: w, height: roundedH)
     surface.layoutSubtreeIfNeeded()
     CATransaction.commit()
   }

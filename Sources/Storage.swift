@@ -50,43 +50,34 @@ struct Storage {
     else { return nil }
     return try? JSONDecoder().decode(T.self, from: data)
   }
+  private func validDates(_ event: Notice) -> Bool {
+    [event.start, event.end, event.published].compactMap { $0 }.allSatisfy(Beijing.isValidDate)
+  }
   func load() -> Cache {
     guard var state: Cache = read("state.json") else { return Cache() }
     if let feed = state.feed {
       guard !feed.events.isEmpty, feed.events.count <= 1000, state.success != nil,
-        feed.events.allSatisfy({ event in
-          [event.start, event.end, event.published].compactMap { $0 }.allSatisfy {
-            (-62_135_625_600...253_402_300_800).contains($0.timeIntervalSince1970)
-          }
-        })
+        feed.events.allSatisfy(validDates)
       else { return Cache() }
       state.feed?.sort()
     } else if state.error == nil {
       return Cache()
     }
-    if let f = state.forecast {
-      let validDates = [f.start, f.end, f.published].compactMap { $0 }.allSatisfy {
-        (-62_135_625_600...253_402_300_800).contains($0.timeIntervalSince1970)
-      }
-      if !validDates { state.forecast = nil }
-    }
+    if let f = state.forecast, !validDates(f) { state.forecast = nil }
+    if let lr = state.forecastLastReset, !validDates(lr) { state.forecastLastReset = nil }
     return state
   }
   func loadGemini() -> GeminiCache {
     guard var state: GeminiCache = read("gemini.json") else { return GeminiCache() }
     if let feed = state.feed {
       guard !feed.events.isEmpty, feed.events.count <= 500, state.success != nil,
-        feed.events.allSatisfy({ event in
-          (-62_135_625_600...253_402_300_800).contains(event.published.timeIntervalSince1970)
-        })
+        feed.events.allSatisfy({ Beijing.isValidDate($0.published) })
       else { return GeminiCache() }
       state.feed?.events.sort { $0.published > $1.published }
     } else if state.error == nil {
       return GeminiCache()
     }
-    if let b = state.backupLatest,
-      !(-62_135_625_600...253_402_300_800).contains(b.published.timeIntervalSince1970)
-    {
+    if let b = state.backupLatest, !Beijing.isValidDate(b.published) {
       state.backupLatest = nil
     }
     return state
@@ -136,7 +127,7 @@ final class PublicRequest: NSObject, URLSessionDataDelegate, @unchecked Sendable
       }
     }
   }
-  init(forecast callback: @escaping ((ok: Bool, notice: Notice?)?) -> Void) {
+  init(forecast callback: @escaping ((ok: Bool, notice: Notice?, lastReset: Notice?)?) -> Void) {
     self.targetURL = Self.forecastEndpoint
     self.expectedMime = "application/json"
     self.callback = { result in
